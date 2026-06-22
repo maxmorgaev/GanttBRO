@@ -10,6 +10,7 @@
    ============================================================ */
 
 import { apiRequest } from "./api.js";
+import { renderTimeline } from "./timeline.js";
 
 const isDemoRoute = new URLSearchParams(window.location.search).get("demo") === "1";
 
@@ -29,6 +30,8 @@ const els = {
   appShell: document.querySelector("#appShell"),
   workspace: document.querySelector("#workspace"),
   collapseSidebar: document.querySelector("#collapseSidebar"),
+  timeline: document.querySelector("#timeline"),
+  ganttScroll: document.querySelector("#ganttScroll"),
   saveState: document.querySelector("#saveState"),
   saveStateText: document.querySelector("#saveStateText"),
   userAvatar: document.querySelector("#userAvatar"),
@@ -135,6 +138,8 @@ async function openWorkspace(username) {
   els.appShell.hidden = false;
   els.appShell.classList.toggle("is-demo", state.isDemo);
 
+  mountTimeline();
+
   if (state.isDemo) {
     setSaveState("Демо · только просмотр");
   } else if (!Array.isArray(response.initiatives)) {
@@ -155,6 +160,13 @@ function showLogin(message = "") {
     () => (state.isDemo ? els.loginPassword : els.loginUsername).focus(),
     0
   );
+}
+
+function mountTimeline() {
+  // U4: сетка диапазона/месяцев/недель + «сегодня». Бары — в U6.
+  const view = renderTimeline(els.timeline);
+  els.ganttScroll.scrollLeft =
+    view.todayX != null ? Math.max(0, view.todayX - view.labelWidth - 40) : 0;
 }
 
 function toggleSidebar() {

@@ -12,7 +12,7 @@
   />
   <link rel="stylesheet" href="styles/tokens.css?v=5" />
   <link rel="stylesheet" href="styles/base.css?v=5" />
-  <link rel="stylesheet" href="styles/layout.css?v=8" />
+  <link rel="stylesheet" href="styles/layout.css?v=9" />
 </head>
 <body>
   <!-- ============================ ЭКРАН ВХОДА ============================ -->
@@ -106,6 +106,12 @@
         <div class="sidebar__head">
           <span class="sidebar__title">Бэклог</span>
           <span class="count" id="backlogCount">0</span>
+          <button class="icon-btn sidebar__add" id="addInitiativeBtn" type="button"
+                  title="Добавить инициативу" aria-label="Добавить инициативу">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+              <line x1="12" y1="5" x2="12" y2="19" /><line x1="5" y1="12" x2="19" y2="12" />
+            </svg>
+          </button>
         </div>
         <div class="sidebar__scroll" id="backlogScroll"></div>
       </aside>
@@ -121,9 +127,9 @@
         </div>
       </main>
 
-      <!-- Инспектор -->
-      <aside class="inspector">
-        <div class="inspector__empty" id="inspectorEmpty">
+      <!-- Инспектор (содержимое рендерит inspector.js) -->
+      <aside class="inspector" id="inspector">
+        <div class="inspector__empty">
           <h2>Выберите инициативу</h2>
           <p>Кликните по полосе на графике или по элементу бэклога, чтобы увидеть детали.</p>
         </div>
@@ -131,6 +137,59 @@
     </div>
   </div>
 
-  <script type="module" src="js/main.js?v=9"></script>
+  <!-- ===================== ДИАЛОГ ДОБАВЛЕНИЯ ===================== -->
+  <dialog class="dialog" id="initiativeDialog">
+    <form class="dialog__form" id="initiativeForm" method="dialog">
+      <div class="dialog__head">
+        <div>
+          <p class="eyebrow">Новая инициатива</p>
+          <h2 class="dialog__title">Добавить в план</h2>
+        </div>
+        <button class="icon-btn" id="closeInitiativeDialog" type="button" aria-label="Закрыть">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+            <line x1="6" y1="6" x2="18" y2="18" /><line x1="18" y1="6" x2="6" y2="18" />
+          </svg>
+        </button>
+      </div>
+
+      <label class="field">
+        <span class="field__label">Название</span>
+        <input class="input" id="newTitle" type="text" maxlength="120" required autofocus
+               placeholder="Например, обновление главной страницы" />
+      </label>
+
+      <label class="field">
+        <span class="field__label">Команда</span>
+        <select class="select" id="newTeam"></select>
+      </label>
+
+      <div class="inspector__row">
+        <label class="field">
+          <span class="field__label">Начало</span>
+          <input class="input" id="newStart" type="date" min="2026-01-01" max="2029-12-31" />
+        </label>
+        <label class="field">
+          <span class="field__label">Окончание</span>
+          <input class="input" id="newEnd" type="date" min="2026-01-01" max="2029-12-31" />
+        </label>
+      </div>
+      <p class="dialog__hint">Оставьте даты пустыми, чтобы добавить инициативу в бэклог.</p>
+
+      <label class="field">
+        <span class="field__label">Описание</span>
+        <textarea class="textarea" id="newComment" rows="4"
+                  placeholder="Коротко опишите ожидаемый результат"></textarea>
+      </label>
+
+      <p class="form-error hidden" id="initiativeFormError" role="alert"></p>
+
+      <div class="dialog__actions">
+        <button class="btn btn--ghost" id="cancelInitiativeBtn" type="button">Отмена</button>
+        <button class="btn btn--primary" type="submit">Добавить инициативу</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script type="module" src="js/main.js?v=10"></script>
 </body>
 </html>

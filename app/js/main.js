@@ -10,9 +10,15 @@
    ============================================================ */
 
 import { apiRequest } from "./api.js";
-import { renderTimeline } from "./timeline.js";
+import { renderTimeline, dateToX } from "./timeline.js";
 import { renderBars, reorderScheduled } from "./bars.js";
 import { renderBacklog, enableTimelineDrop, setPriorityAndOrder } from "./backlog.js";
+import {
+  renderInspector,
+  wireAddDialog,
+  pushHistory,
+  historyStamp,
+} from "./inspector.js";
 import { state as model, hydrate, toPlan } from "./state.js";
 
 const isDemoRoute = new URLSearchParams(window.location.search).get("demo") === "1";
@@ -37,6 +43,19 @@ const els = {
   ganttScroll: document.querySelector("#ganttScroll"),
   backlogScroll: document.querySelector("#backlogScroll"),
   backlogCount: document.querySelector("#backlogCount"),
+  inspector: document.querySelector("#inspector"),
+  addInitiativeBtn: document.querySelector("#addInitiativeBtn"),
+  // Диалог добавления
+  initiativeDialog: document.querySelector("#initiativeDialog"),
+  initiativeForm: document.querySelector("#initiativeForm"),
+  closeInitiativeDialog: document.querySelector("#closeInitiativeDialog"),
+  cancelInitiativeBtn: document.querySelector("#cancelInitiativeBtn"),
+  newTitle: document.querySelector("#newTitle"),
+  newTeam: document.querySelector("#newTeam"),
+  newStart: document.querySelector("#newStart"),
+  newEnd: document.querySelector("#newEnd"),
+  newComment: document.querySelector("#newComment"),
+  initiativeFormError: document.querySelector("#initiativeFormError"),
   saveState: document.querySelector("#saveState"),
   saveStateText: document.querySelector("#saveStateText"),
   userAvatar: document.querySelector("#userAvatar"),
@@ -91,6 +110,26 @@ function bindEvents() {
   els.loginForm.addEventListener("submit", login);
   els.logoutBtn.addEventListener("click", logout);
   els.collapseSidebar.addEventListener("click", toggleSidebar);
+  wireAddDialog(
+    {
+      dialog: els.initiativeDialog,
+      form: els.initiativeForm,
+      openBtn: els.addInitiativeBtn,
+      closeBtn: els.closeInitiativeDialog,
+      cancelBtn: els.cancelInitiativeBtn,
+      title: els.newTitle,
+      team: els.newTeam,
+      start: els.newStart,
+      end: els.newEnd,
+      comment: els.newComment,
+      error: els.initiativeFormError,
+    },
+    {
+      isDemo: state.isDemo,
+      getTeams: () => model.teams,
+      onCreate: addInitiative,
+    }
+  );
 }
 
 async function login(event) {
@@ -165,10 +204,11 @@ function showLogin(message = "") {
 }
 
 function renderWorkspace({ scrollToToday = false } = {}) {
-  // U4/U5: сетка + праздники. U6: бары. U8: бэклог.
+  // U4/U5: сетка + праздники. U6: бары. U8: бэклог. U9: инспектор.
   view = renderTimeline(els.timeline);
   drawBars();
   drawBacklog();
+  drawInspector();
   if (scrollToToday) {
     els.ganttScroll.scrollLeft =
       view.todayX != null ? Math.max(0, view.todayX - view.labelWidth - 40) : 0;
@@ -179,6 +219,7 @@ function selectInitiative(id) {
   model.selectedId = id;
   drawBars();
   drawBacklog();
+  drawInspector();
 }
 
 function drawBars() {
@@ -222,6 +263,96 @@ function drawBacklog() {
       },
     }
   );
+}
+
+function drawInspector() {
+  renderInspector(
+    els.inspector,
+    {
+      selected: model.initiatives.find((it) => it.id === model.selectedId) || null,
+      teams: model.teams,
+      initiatives: model.initiatives,
+      isDemo: state.isDemo,
+    },
+    {
+      onEdit: editSelected,
+      onUnschedule: unscheduleSelected,
+      onFocus: focusSelected,
+      onAddDependency: addDependency,
+      onRemoveDependency: removeDependency,
+    }
+  );
+}
+
+// Правка поля выбранной инициативы: патч + запись в историю + перерисовка.
+function editSelected(patch, note) {
+  if (state.isDemo) return;
+  const item = model.initiatives.find((it) => it.id === model.selectedId);
+  if (!item) return;
+  Object.assign(item, patch);
+  item.history = pushHistory(item.history, note, historyStamp());
+  drawInspector();
+  drawBars();
+  drawBacklog();
+  scheduleSave();
+}
+
+function unscheduleSelected() {
+  if (state.isDemo) return;
+  const item = model.initiatives.find((it) => it.id === model.selectedId);
+  if (!item || !item.start) return;
+  item.start = null;
+  item.end = null;
+  item.status = "Требует сроков";
+  item.history = pushHistory(item.history, "Возвращена в бэклог", historyStamp());
+  drawInspector();
+  drawBars();
+  drawBacklog();
+  scheduleSave();
+}
+
+function focusSelected() {
+  const item = model.initiatives.find((it) => it.id === model.selectedId);
+  if (!item?.start || !view) return;
+  const left = dateToX(item.start, view.dayWidth, view.labelWidth);
+  els.ganttScroll.scrollTo({ left: Math.max(0, left - 140), behavior: "smooth" });
+}
+
+// Зависимости переносятся «как есть» (R16): простой prompt-выбор из v1.
+function addDependency() {
+  if (state.isDemo) return;
+  const item = model.initiatives.find((it) => it.id === model.selectedId);
+  if (!item) return;
+  const candidates = model.initiatives.filter(
+    (it) => it.id !== item.id && !(item.dependencies || []).includes(it.id)
+  );
+  if (!candidates.length) return;
+  const list = candidates.map((it, i) => `${i + 1}. ${it.title}`).join("\n");
+  const answer = window.prompt(`Введите номер зависимости:\n${list}`);
+  const index = Number(answer) - 1;
+  if (!Number.isInteger(index) || !candidates[index]) return;
+  item.dependencies = [...(item.dependencies || []), candidates[index].id];
+  item.history = pushHistory(item.history, "Добавлена зависимость", historyStamp());
+  drawInspector();
+  scheduleSave();
+}
+
+function removeDependency(depId) {
+  if (state.isDemo) return;
+  const item = model.initiatives.find((it) => it.id === model.selectedId);
+  if (!item) return;
+  item.dependencies = (item.dependencies || []).filter((id) => id !== depId);
+  item.history = pushHistory(item.history, "Удалена зависимость", historyStamp());
+  drawInspector();
+  scheduleSave();
+}
+
+// Создание инициативы из диалога: добавить в план, выбрать, сохранить.
+function addInitiative(item) {
+  if (state.isDemo) return;
+  model.initiatives.push(item);
+  selectInitiative(item.id);
+  scheduleSave();
 }
 
 // Таймлайн как drop-цель для карточек бэклога (планирование из очереди).

@@ -1,0 +1,344 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>GanttBRO</title>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.13.1/font/bootstrap-icons.min.css" />
+    <link rel="stylesheet" href="./styles.css?v=20260619-demo-toolbar" />
+  </head>
+  <body>
+    <section class="auth-screen" id="authScreen">
+      <form class="auth-card" id="loginForm">
+        <div class="auth-heading">
+          <p class="eyebrow" id="authEyebrow">GanttBRO</p>
+          <h1 id="authTitle">Вход в рабочее пространство</h1>
+          <p id="authDescription">План хранится на сервере и будет доступен с любого браузера после входа.</p>
+        </div>
+        <label class="field" id="usernameField">
+          <span>Пользователь</span>
+          <input id="loginUsername" name="username" type="text" autocomplete="username" required autofocus />
+        </label>
+        <label class="field">
+          <span>Пароль</span>
+          <input id="loginPassword" name="password" type="password" autocomplete="current-password" required />
+        </label>
+        <p class="form-error hidden" id="loginError"></p>
+        <button class="primary-button auth-submit" id="loginBtn" type="submit">Войти</button>
+      </form>
+    </section>
+
+    <div class="app-shell hidden" id="appShell">
+      <header class="topbar">
+        <div class="brand">
+          <div class="app-menu-wrap">
+            <button class="icon-button menu-button" id="mainMenuButton" type="button" aria-label="Открыть меню" aria-controls="appMenu" aria-expanded="false" title="Меню">
+              <i class="bi bi-list" aria-hidden="true"></i>
+            </button>
+            <div class="app-menu" id="appMenu" role="menu" hidden>
+              <button class="app-menu-item" id="importBtn" type="button" role="menuitem">
+                <i class="bi bi-box-arrow-in-down" aria-hidden="true"></i>
+                <span>Импорт</span>
+              </button>
+              <button class="app-menu-item" id="exportBtn" type="button" role="menuitem">
+                <i class="bi bi-box-arrow-up" aria-hidden="true"></i>
+                <span>Экспорт</span>
+              </button>
+              <div class="app-menu-divider" role="separator"></div>
+              <button class="app-menu-item is-danger" id="resetBtn" type="button" role="menuitem">
+                <i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i>
+                <span>Сброс</span>
+              </button>
+            </div>
+          </div>
+          <div class="brand-copy">
+            <div class="brand-lockup">
+              <h1>GanttBRO</h1>
+              <span class="brand-credit">by Max Morgaev</span>
+            </div>
+            <p>Интерактивная дорожная карта инициатив команды</p>
+          </div>
+        </div>
+
+        <div class="save-state is-saved" id="saveState" role="status" aria-live="polite">
+          <span class="save-indicator" aria-hidden="true"></span>
+          <span id="saveStateText">Сохранено автоматически</span>
+        </div>
+
+        <div class="top-actions">
+          <button class="icon-button" id="undoBtn" type="button" aria-label="Отменить" title="Отменить">↶</button>
+          <button class="icon-button" id="redoBtn" type="button" aria-label="Повторить" title="Повторить">↷</button>
+          <button class="primary-button add-button" id="addInitiativeBtn" type="button"><span aria-hidden="true">+</span> Добавить</button>
+          <input class="hidden" id="importFile" type="file" accept="application/json,.json" />
+          <div class="zoom-control" role="group" aria-label="Масштаб диаграммы">
+            <button id="zoomOutBtn" type="button" aria-label="Уменьшить масштаб" title="Уменьшить масштаб">
+              <i class="bi bi-dash-lg" aria-hidden="true"></i>
+            </button>
+            <span id="zoomLevel" aria-live="polite">100%</span>
+            <button id="zoomInBtn" type="button" aria-label="Увеличить масштаб" title="Увеличить масштаб">
+              <i class="bi bi-plus-lg" aria-hidden="true"></i>
+            </button>
+          </div>
+          <div class="search-control" id="searchControl">
+            <button class="icon-button search-toggle" id="searchToggle" type="button" aria-label="Открыть поиск" aria-controls="searchInput" aria-expanded="false" title="Поиск">
+              <i class="bi bi-search" aria-hidden="true"></i>
+            </button>
+            <input id="searchInput" type="search" placeholder="Поиск по инициативам" aria-label="Поиск по инициативам" tabindex="-1" />
+          </div>
+          <div class="notification-wrap" id="notificationWrap">
+            <button class="icon-button notification-button" id="notificationButton" type="button" aria-label="Открыть комментарии" aria-controls="notificationMenu" aria-expanded="false" title="Комментарии">
+              <i class="bi bi-bell" aria-hidden="true"></i>
+              <span class="notification-badge hidden" id="notificationBadge">0</span>
+            </button>
+            <div class="notification-menu" id="notificationMenu" hidden>
+              <div class="notification-menu-heading">
+                <strong>Комментарии</strong>
+                <span id="notificationSummary">Нет новых</span>
+              </div>
+              <div class="notification-list" id="notificationList"></div>
+            </div>
+          </div>
+          <div class="user-menu">
+            <span id="currentUser"></span>
+            <button class="link-button" id="logoutBtn" type="button">Выйти</button>
+          </div>
+        </div>
+      </header>
+
+      <main class="workspace">
+        <aside class="sidebar" id="sidebar">
+          <div class="sidebar-toolbar">
+            <button class="icon-button sidebar-toggle" id="sidebarToggle" type="button" aria-label="Свернуть боковую панель" aria-controls="sidebar" aria-expanded="true" title="Свернуть боковую панель">
+              <i class="bi bi-layout-sidebar-inset" aria-hidden="true"></i>
+            </button>
+          </div>
+          <section class="panel-section backlog-section">
+            <div class="section-title">
+              <h2>Бэклог</h2>
+              <span class="counter" id="backlogCounter">0</span>
+            </div>
+            <div class="backlog-list" id="backlogList"></div>
+            <p class="hint">Перетащите инициативу на график, чтобы запланировать.</p>
+          </section>
+
+          <section class="panel-section directions-section is-collapsed" id="directionsSection">
+            <button class="section-toggle" id="directionSectionToggle" type="button" aria-expanded="false" aria-controls="directionPanel">
+              <span class="section-title">
+                <h2>Направления</h2>
+                <i class="bi bi-chevron-down collapse-chevron" aria-hidden="true"></i>
+              </span>
+            </button>
+            <div class="direction-panel" id="directionPanel">
+              <div class="direction-list" id="directionFilters"></div>
+              <label class="check-row quiet">
+                <input id="hideDone" type="checkbox" />
+                <span>Скрыть завершенные</span>
+              </label>
+            </div>
+          </section>
+
+          <section class="panel-section filters-section is-collapsed" id="filtersSection">
+            <div class="section-title filter-section-title">
+              <h2>Фильтры</h2>
+              <button class="link-button" id="clearFilters" type="button">Очистить</button>
+              <button class="section-arrow-button" id="filterSectionToggle" type="button" aria-expanded="false" aria-controls="filterPanel" aria-label="Раскрыть фильтры">
+                <i class="bi bi-chevron-down collapse-chevron" aria-hidden="true"></i>
+              </button>
+            </div>
+            <div class="filter-panel" id="filterPanel">
+              <label class="field">
+                <span>Статус</span>
+                <select id="statusFilter">
+                  <option value="all">Все</option>
+                  <option value="В работе">В работе</option>
+                  <option value="Планируется">Планируется</option>
+                  <option value="Требует сроков">Требует сроков</option>
+                  <option value="Завершено">Завершено</option>
+                </select>
+              </label>
+              <label class="field">
+                <span>Квартал</span>
+                <select id="quarterFilter">
+                  <option value="all">Июнь-Q4 2026</option>
+                  <option value="Q2">Q2 2026</option>
+                  <option value="Q3">Q3 2026</option>
+                  <option value="Q4">Q4 2026</option>
+                </select>
+              </label>
+              <label class="switch-row">
+                <span>Показывать зависимости</span>
+                <input id="showDependencies" type="checkbox" checked />
+              </label>
+            </div>
+          </section>
+
+          <footer class="sidebar-footer">
+            <span id="totalCounter">Всего инициатив: 0</span>
+            <span id="shownCounter">Показано: 0</span>
+          </footer>
+        </aside>
+
+        <section class="gantt-area">
+          <div class="gantt-scroll" id="ganttScroll">
+            <div class="timeline" id="timeline" aria-label="Диаграмма Гантта">
+              <div class="timeline-grid" id="timelineGrid"></div>
+              <div class="timeline-bars" id="timelineBars"></div>
+            </div>
+          </div>
+          <div class="legend" id="legend"></div>
+        </section>
+
+        <aside class="inspector" id="inspector">
+          <div class="inspector-empty" id="inspectorEmpty">
+            <h2>Выберите инициативу</h2>
+            <p>Кликните по полосе на графике или по элементу в очереди, чтобы посмотреть детали и изменить параметры.</p>
+          </div>
+
+          <div class="inspector-content hidden" id="inspectorContent">
+            <div class="inspector-heading">
+              <div>
+                <p class="eyebrow">Инициатива</p>
+                <h2 id="selectedTitle"></h2>
+                <a class="comment-anchor hidden" id="commentAnchor" href="#commentForm">Оставить комментарий</a>
+              </div>
+              <button class="icon-button" id="closeInspector" type="button" aria-label="Закрыть">×</button>
+            </div>
+
+            <div class="inspector-form">
+              <label class="field">
+                <span>Название</span>
+                <input id="editTitle" type="text" maxlength="120" required />
+              </label>
+              <label class="field">
+                <span>Направление</span>
+                <select id="editDirection"></select>
+              </label>
+              <label class="field">
+                <span>Статус</span>
+                <select id="editStatus">
+                  <option>В работе</option>
+                  <option>Планируется</option>
+                  <option>Требует сроков</option>
+                  <option>Завершено</option>
+                </select>
+              </label>
+              <div class="date-grid">
+                <label class="field">
+                  <span>Начало</span>
+                  <input id="editStart" type="date" min="2026-06-01" max="2026-12-31" />
+                </label>
+                <label class="field">
+                  <span>Окончание</span>
+                  <input id="editEnd" type="date" min="2026-06-01" max="2026-12-31" />
+                </label>
+              </div>
+              <label class="field">
+                <span>Квартал</span>
+                <input id="editQuarter" type="text" readonly />
+              </label>
+              <label class="field">
+                <span>Описание</span>
+                <textarea id="editComment" rows="6"></textarea>
+              </label>
+
+              <div class="dependencies" id="dependenciesSection">
+                <div class="section-title compact">
+                  <h3>Зависимости</h3>
+                  <button class="link-button" id="addDependency" type="button">Добавить</button>
+                </div>
+                <div id="dependencyList"></div>
+              </div>
+
+              <section class="inspector-section history is-collapsed" id="historySection">
+                <button class="section-toggle inspector-section-toggle" id="historySectionToggle" type="button" aria-expanded="false" aria-controls="historyPanel">
+                  <span class="section-title compact">
+                    <h3>История</h3>
+                    <i class="bi bi-chevron-down collapse-chevron" aria-hidden="true"></i>
+                  </span>
+                </button>
+                <div class="inspector-section-panel" id="historyPanel">
+                  <div id="historyList"></div>
+                </div>
+              </section>
+
+              <section class="inspector-section initiative-comments is-collapsed" id="commentsSection">
+                <button class="section-toggle inspector-section-toggle" id="commentsSectionToggle" type="button" aria-expanded="false" aria-controls="commentsPanel">
+                  <span class="section-title compact">
+                    <h3>Комментарии</h3>
+                    <i class="bi bi-chevron-down collapse-chevron" aria-hidden="true"></i>
+                  </span>
+                </button>
+                <div class="inspector-section-panel" id="commentsPanel">
+                  <div class="comment-list" id="commentList"></div>
+                  <form class="comment-form hidden" id="commentForm">
+                    <label class="field">
+                      <span>Ваше имя</span>
+                      <input id="commentAuthor" type="text" maxlength="80" autocomplete="name" required />
+                    </label>
+                    <label class="field">
+                      <span>Комментарий</span>
+                      <textarea id="commentText" rows="4" maxlength="2000" required></textarea>
+                    </label>
+                    <p class="form-error hidden" id="commentFormError"></p>
+                    <button class="primary-button" id="sendCommentBtn" type="submit">Отправить комментарий</button>
+                  </form>
+                </div>
+              </section>
+
+              <div class="inspector-actions">
+                <button class="ghost-button" id="unscheduleBtn" type="button">Вернуть в бэклог</button>
+                <button class="primary-button" id="focusBtn" type="button">Показать</button>
+              </div>
+            </div>
+          </div>
+        </aside>
+      </main>
+    </div>
+
+    <dialog class="initiative-dialog" id="initiativeDialog">
+      <form id="initiativeForm">
+        <div class="dialog-heading">
+          <div>
+            <p class="eyebrow">Новая инициатива</p>
+            <h2>Добавить в план</h2>
+          </div>
+          <button class="icon-button" id="closeInitiativeDialog" type="button" aria-label="Закрыть">×</button>
+        </div>
+
+        <label class="field">
+          <span>Название</span>
+          <input id="newTitle" type="text" maxlength="120" required autofocus placeholder="Например, обновление главной страницы" />
+        </label>
+        <label class="field">
+          <span>Направление</span>
+          <select id="newDirection" required></select>
+        </label>
+        <div class="date-grid">
+          <label class="field">
+            <span>Начало</span>
+            <input id="newStart" type="date" min="2026-06-01" max="2026-12-31" />
+          </label>
+          <label class="field">
+            <span>Окончание</span>
+            <input id="newEnd" type="date" min="2026-06-01" max="2026-12-31" />
+          </label>
+        </div>
+        <p class="dialog-hint">Оставьте даты пустыми, чтобы добавить инициативу в бэклог.</p>
+        <label class="field">
+          <span>Описание</span>
+          <textarea id="newComment" rows="4" placeholder="Коротко опишите ожидаемый результат"></textarea>
+        </label>
+        <p class="form-error hidden" id="initiativeFormError"></p>
+
+        <div class="dialog-actions">
+          <button class="ghost-button" id="cancelInitiativeBtn" type="button">Отмена</button>
+          <button class="primary-button" type="submit">Добавить инициативу</button>
+        </div>
+      </form>
+    </dialog>
+
+    <div class="gantt-tooltip hidden" id="ganttTooltip" role="tooltip"></div>
+
+    <script src="./app.js?v=20260619-demo-toolbar"></script>
+  </body>
+</html>

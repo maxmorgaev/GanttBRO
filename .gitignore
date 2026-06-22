@@ -1,0 +1,8 @@
+.env
+config.php
+data/
+!data/
+data/*
+!data/.htaccess
+node_modules/
+.DS_Store

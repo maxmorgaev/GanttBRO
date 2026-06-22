@@ -89,6 +89,42 @@
   gap: var(--sp-3);
 }
 
+/* Переключатель режимов «Загрузка ↔ Команды» (U12) */
+.mode-switch {
+  display: inline-flex;
+  padding: 2px;
+  gap: 2px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background: var(--surface-2);
+}
+
+.mode-switch__btn {
+  padding: 4px 12px;
+  border: none;
+  border-radius: var(--r-sm);
+  background: transparent;
+  color: var(--text-dim);
+  font-size: var(--fz-xs);
+  font-weight: var(--fw-medium);
+  cursor: pointer;
+  transition: background var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease);
+}
+
+.mode-switch__btn:hover {
+  color: var(--text-muted);
+}
+
+.mode-switch__btn.is-active {
+  background: var(--surface-4);
+  color: var(--text);
+  box-shadow: var(--shadow-1);
+}
+
+.demo-mode .top-modes {
+  display: none;
+}
+
 /* Индикатор сохранения */
 .save-state {
   display: inline-flex;
@@ -540,6 +576,67 @@
 
 .tl-row:hover .tl-row__name {
   color: var(--text);
+}
+
+/* --- Дорожки команд (режим «Команды», U12) --- */
+.tl-lane {
+  position: absolute;
+  left: 0;
+  right: 0;
+  border-bottom: 1px solid var(--line);
+  transition: background var(--dur) var(--ease);
+}
+
+.tl-lane.is-alt {
+  background: rgba(255, 255, 255, 0.012);
+}
+
+.tl-lane.is-drop {
+  background: var(--accent-soft);
+}
+
+.tl-lane__head {
+  position: sticky;
+  left: 0;
+  z-index: 10;
+  width: var(--label-w);
+  height: 100%;
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  padding: 0 var(--sp-3) 0 var(--sp-4);
+  border-right: 1px solid var(--line);
+  background: var(--surface-1);
+}
+
+.tl-lane.is-drop .tl-lane__head {
+  background: color-mix(in srgb, var(--accent) 14%, var(--surface-1));
+}
+
+.tl-lane__swatch {
+  width: 9px;
+  height: 9px;
+  flex: 0 0 auto;
+  border-radius: 2px;
+  background: var(--c, var(--team-none));
+}
+
+.tl-lane__name {
+  flex: 1;
+  min-width: 0;
+  font-size: var(--fz-sm);
+  font-weight: var(--fw-semibold);
+  color: var(--text-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tl-lane__count {
+  flex: 0 0 auto;
+  font-family: var(--font-mono);
+  font-size: var(--fz-2xs);
+  color: var(--text-dim);
 }
 
 /* --- Бар инициативы (тонкий, акцент команды) --- */

@@ -32,7 +32,10 @@ import {
   setTeamColor,
   moveTeam,
   removeTeam,
+  assignTeam,
 } from "./teams.js";
+import { renderLanes } from "./lanes.js";
+import { renderModeSwitch, readMode, writeMode } from "./viewmodes.js";
 import { state as model, hydrate, toPlan } from "./state.js";
 
 const isDemoRoute = new URLSearchParams(window.location.search).get("demo") === "1";
@@ -70,6 +73,7 @@ const els = {
   newEnd: document.querySelector("#newEnd"),
   newComment: document.querySelector("#newComment"),
   initiativeFormError: document.querySelector("#initiativeFormError"),
+  modeSwitch: document.querySelector("#modeSwitch"),
   // Диалог команд
   teamsBtn: document.querySelector("#teamsBtn"),
   teamsDialog: document.querySelector("#teamsDialog"),
@@ -198,6 +202,7 @@ function applyTeams(teams) {
   drawTeamsManager();
   drawInspector();
   drawBacklog();
+  drawTimelineBody();
   scheduleSave();
 }
 
@@ -239,6 +244,7 @@ async function logout() {
 async function openWorkspace(username) {
   const response = await apiRequest(state.isDemo ? "demo_plan" : "plan");
   hydrate(response, { isDemo: state.isDemo });
+  model.mode = readMode(state.isDemo); // демо → load принудительно
 
   state.username = username;
   els.userName.textContent = username;
@@ -253,6 +259,7 @@ async function openWorkspace(username) {
 
   wireDrops();
   wireContextMenus();
+  drawModeSwitch();
   renderWorkspace({ scrollToToday: true });
 
   if (state.isDemo) setSaveState("Демо · только просмотр");
@@ -274,9 +281,9 @@ function showLogin(message = "") {
 }
 
 function renderWorkspace({ scrollToToday = false } = {}) {
-  // U4/U5: сетка + праздники. U6: бары. U8: бэклог. U9: инспектор.
+  // U4/U5: сетка + праздники. U6/U12: бары/дорожки. U8: бэклог. U9: инспектор.
   view = renderTimeline(els.timeline);
-  drawBars();
+  drawTimelineBody();
   drawBacklog();
   drawInspector();
   if (scrollToToday) {
@@ -287,9 +294,56 @@ function renderWorkspace({ scrollToToday = false } = {}) {
 
 function selectInitiative(id) {
   model.selectedId = id;
-  drawBars();
+  drawTimelineBody();
   drawBacklog();
   drawInspector();
+}
+
+// Тело таймлайна по режиму: «Загрузка» — плоские бары, «Команды» — дорожки.
+function drawTimelineBody() {
+  if (model.mode === "teams" && !state.isDemo) drawLanes();
+  else drawBars();
+}
+
+function drawLanes() {
+  renderLanes(
+    els.timeline,
+    {
+      initiatives: model.initiatives,
+      teams: model.teams,
+      selectedId: model.selectedId,
+      isDemo: state.isDemo,
+      dayWidth: view.dayWidth,
+      labelWidth: view.labelWidth,
+    },
+    {
+      onSelect: selectInitiative,
+      onChange: () => setSaveState("Изменено…"),
+      onCommit: () => {
+        drawTimelineBody();
+        scheduleSave();
+      },
+      onReassign: (id, teamId) => {
+        model.initiatives = assignTeam(model.initiatives, id, teamId);
+        drawTimelineBody();
+        drawInspector();
+        scheduleSave();
+      },
+    }
+  );
+}
+
+// Переключатель режимов (скрыт в демо).
+function drawModeSwitch() {
+  if (state.isDemo) return;
+  renderModeSwitch(els.modeSwitch, { mode: model.mode }, setMode);
+}
+
+function setMode(mode) {
+  model.mode = mode;
+  writeMode(mode, state.isDemo);
+  drawModeSwitch();
+  drawTimelineBody();
 }
 
 function drawBars() {
@@ -362,7 +416,7 @@ function editSelected(patch, note) {
   Object.assign(item, patch);
   item.history = pushHistory(item.history, note, historyStamp());
   drawInspector();
-  drawBars();
+  drawTimelineBody();
   drawBacklog();
   scheduleSave();
 }
@@ -381,7 +435,7 @@ function contextUnschedule(id) {
   const item = model.initiatives.find((it) => it.id === id);
   item.history = pushHistory(item.history, "Возвращена в бэклог", historyStamp());
   drawInspector();
-  drawBars();
+  drawTimelineBody();
   drawBacklog();
   scheduleSave();
 }
@@ -395,7 +449,7 @@ function contextDelete(id) {
   model.initiatives = removeInitiative(model.initiatives, id);
   if (model.selectedId === id) model.selectedId = null;
   drawInspector();
-  drawBars();
+  drawTimelineBody();
   drawBacklog();
   scheduleSave();
 }
@@ -479,7 +533,7 @@ function wireDrops() {
       const item = model.initiatives.find((it) => it.id === id);
       if (!item) return;
       Object.assign(item, dates);
-      drawBars();
+      drawTimelineBody();
       drawBacklog();
       scheduleSave();
     },

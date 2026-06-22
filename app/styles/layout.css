@@ -994,6 +994,72 @@
 }
 
 /* ============================================================
+   Менеджер команд (диалог)
+   ============================================================ */
+
+.teams-list {
+  display: grid;
+  gap: var(--sp-2);
+}
+
+.teams-empty {
+  padding: var(--sp-5) var(--sp-4);
+  text-align: center;
+  font-size: var(--fz-sm);
+  color: var(--text-dim);
+}
+
+.team-row {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+}
+
+.team-row__swatch {
+  flex: 0 0 auto;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 1px solid color-mix(in srgb, var(--c) 55%, transparent);
+  border-radius: var(--r-sm);
+  background: var(--c);
+  cursor: pointer;
+  transition: transform var(--dur-fast) var(--ease), box-shadow var(--dur-fast) var(--ease);
+}
+
+.team-row__swatch:hover {
+  transform: scale(1.08);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--c) 24%, transparent);
+}
+
+.team-row__name {
+  flex: 1;
+  min-width: 0;
+}
+
+.team-row__btn {
+  flex: 0 0 auto;
+  width: 28px;
+  height: 28px;
+  font-size: var(--fz-md);
+  line-height: 1;
+}
+
+.team-row__btn:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+.team-row__remove:hover:not(:disabled) {
+  color: var(--danger);
+  background: rgba(243, 99, 91, 0.14);
+}
+
+.demo-mode .top-teams {
+  display: none;
+}
+
+/* ============================================================
    Диалог добавления инициативы
    ============================================================ */
 

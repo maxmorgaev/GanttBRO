@@ -12,7 +12,7 @@
   />
   <link rel="stylesheet" href="styles/tokens.css?v=5" />
   <link rel="stylesheet" href="styles/base.css?v=5" />
-  <link rel="stylesheet" href="styles/layout.css?v=10" />
+  <link rel="stylesheet" href="styles/layout.css?v=11" />
 </head>
 <body>
   <!-- ============================ ЭКРАН ВХОДА ============================ -->
@@ -84,6 +84,8 @@
       <span class="topbar__spacer"></span>
 
       <div class="top-actions">
+        <button class="btn btn--ghost top-teams" id="teamsBtn" type="button">Команды</button>
+
         <span class="save-state" id="saveState" role="status" aria-live="polite">
           <span class="save-state__led"></span>
           <span id="saveStateText">Загрузка…</span>
@@ -190,6 +192,31 @@
     </form>
   </dialog>
 
-  <script type="module" src="js/main.js?v=11"></script>
+  <!-- ===================== ДИАЛОГ КОМАНД ===================== -->
+  <dialog class="dialog" id="teamsDialog">
+    <div class="dialog__form">
+      <div class="dialog__head">
+        <div>
+          <p class="eyebrow">Команды</p>
+          <h2 class="dialog__title">Управление командами</h2>
+        </div>
+        <button class="icon-btn" id="closeTeamsDialog" type="button" aria-label="Закрыть">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+            <line x1="6" y1="6" x2="18" y2="18" /><line x1="18" y1="6" x2="6" y2="18" />
+          </svg>
+        </button>
+      </div>
+
+      <div class="teams-list" id="teamsList"></div>
+      <p class="dialog__hint">Цвет — клик по кружку. Удаление команды переводит её инициативы в «Не назначено».</p>
+
+      <div class="dialog__actions">
+        <button class="btn btn--ghost" id="addTeamBtn" type="button">+ Добавить команду</button>
+        <button class="btn btn--primary" id="doneTeamsBtn" type="button">Готово</button>
+      </div>
+    </div>
+  </dialog>
+
+  <script type="module" src="js/main.js?v=12"></script>
 </body>
 </html>

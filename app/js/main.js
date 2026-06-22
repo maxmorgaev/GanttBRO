@@ -24,6 +24,15 @@ import {
   removeInitiative,
   unscheduleInitiative,
 } from "./contextmenu.js";
+import {
+  renderTeamsManager,
+  wireTeamsDialog,
+  addTeam,
+  renameTeam,
+  setTeamColor,
+  moveTeam,
+  removeTeam,
+} from "./teams.js";
 import { state as model, hydrate, toPlan } from "./state.js";
 
 const isDemoRoute = new URLSearchParams(window.location.search).get("demo") === "1";
@@ -61,6 +70,13 @@ const els = {
   newEnd: document.querySelector("#newEnd"),
   newComment: document.querySelector("#newComment"),
   initiativeFormError: document.querySelector("#initiativeFormError"),
+  // Диалог команд
+  teamsBtn: document.querySelector("#teamsBtn"),
+  teamsDialog: document.querySelector("#teamsDialog"),
+  teamsList: document.querySelector("#teamsList"),
+  addTeamBtn: document.querySelector("#addTeamBtn"),
+  doneTeamsBtn: document.querySelector("#doneTeamsBtn"),
+  closeTeamsDialog: document.querySelector("#closeTeamsDialog"),
   saveState: document.querySelector("#saveState"),
   saveStateText: document.querySelector("#saveStateText"),
   userAvatar: document.querySelector("#userAvatar"),
@@ -135,6 +151,54 @@ function bindEvents() {
       onCreate: addInitiative,
     }
   );
+  wireTeamsDialog(
+    {
+      dialog: els.teamsDialog,
+      openBtn: els.teamsBtn,
+      closeBtn: els.closeTeamsDialog,
+      doneBtn: els.doneTeamsBtn,
+      addBtn: els.addTeamBtn,
+      list: els.teamsList,
+    },
+    {
+      isDemo: state.isDemo,
+      render: drawTeamsManager,
+      onAdd: addTeamAction,
+    }
+  );
+}
+
+// --- Менеджер команд (U11) ---
+function drawTeamsManager() {
+  renderTeamsManager(
+    els.teamsList,
+    { teams: model.teams },
+    {
+      onRename: (id, name) => applyTeams(renameTeam(model.teams, id, name)),
+      onColor: (id, color) => applyTeams(setTeamColor(model.teams, id, color)),
+      onMove: (id, dir) => applyTeams(moveTeam(model.teams, id, dir)),
+      onRemove: (id) => {
+        const next = removeTeam(model.teams, model.initiatives, id);
+        model.initiatives = next.initiatives;
+        applyTeams(next.teams);
+      },
+    }
+  );
+}
+
+function addTeamAction() {
+  if (state.isDemo) return;
+  applyTeams(addTeam(model.teams, { id: `team-${Date.now()}` }));
+}
+
+// Применить новый список команд: персист, перерисовка менеджера и вида.
+function applyTeams(teams) {
+  if (state.isDemo) return;
+  model.teams = teams;
+  drawTeamsManager();
+  drawInspector();
+  drawBacklog();
+  scheduleSave();
 }
 
 async function login(event) {

@@ -199,6 +199,7 @@ function bindBarEvents(bar, item, ctx, callbacks) {
     return;
   }
   bar.addEventListener("pointerdown", (event) => {
+    if (event.button !== 0) return; // только основная кнопка; правый клик → contextmenu (U10)
     const edge = event.target.dataset.edge;
     event.preventDefault();
     const rowIds = ctx.initiatives.filter((it) => it.start && it.end).map((it) => it.id);

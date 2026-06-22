@@ -19,6 +19,11 @@ import {
   pushHistory,
   historyStamp,
 } from "./inspector.js";
+import {
+  attachContextMenu,
+  removeInitiative,
+  unscheduleInitiative,
+} from "./contextmenu.js";
 import { state as model, hydrate, toPlan } from "./state.js";
 
 const isDemoRoute = new URLSearchParams(window.location.search).get("demo") === "1";
@@ -183,6 +188,7 @@ async function openWorkspace(username) {
   els.appShell.classList.toggle("is-demo", state.isDemo);
 
   wireDrops();
+  wireContextMenus();
   renderWorkspace({ scrollToToday: true });
 
   if (state.isDemo) setSaveState("Демо · только просмотр");
@@ -297,18 +303,61 @@ function editSelected(patch, note) {
   scheduleSave();
 }
 
+// Кнопка инспектора «Вернуть в бэклог» — на выбранной инициативе.
 function unscheduleSelected() {
+  if (model.selectedId) contextUnschedule(model.selectedId);
+}
+
+// Вернуть инициативу в бэклог по id (контекстное меню / инспектор).
+function contextUnschedule(id) {
   if (state.isDemo) return;
-  const item = model.initiatives.find((it) => it.id === model.selectedId);
-  if (!item || !item.start) return;
-  item.start = null;
-  item.end = null;
-  item.status = "Требует сроков";
+  const target = model.initiatives.find((it) => it.id === id);
+  if (!target || !target.start) return;
+  model.initiatives = unscheduleInitiative(model.initiatives, id);
+  const item = model.initiatives.find((it) => it.id === id);
   item.history = pushHistory(item.history, "Возвращена в бэклог", historyStamp());
   drawInspector();
   drawBars();
   drawBacklog();
   scheduleSave();
+}
+
+// Удалить инициативу из плана полностью (с подтверждением).
+function contextDelete(id) {
+  if (state.isDemo) return;
+  const item = model.initiatives.find((it) => it.id === id);
+  if (!item) return;
+  if (!window.confirm(`Удалить инициативу «${item.title}»? Действие необратимо.`)) return;
+  model.initiatives = removeInitiative(model.initiatives, id);
+  if (model.selectedId === id) model.selectedId = null;
+  drawInspector();
+  drawBars();
+  drawBacklog();
+  scheduleSave();
+}
+
+// Контекстное меню (правый клик): бар — вернуть/удалить, бэклог — удалить.
+let contextWired = false;
+function wireContextMenus() {
+  if (contextWired || state.isDemo) return;
+  contextWired = true;
+  attachContextMenu(els.timeline, {
+    resolve: (id) => {
+      const item = model.initiatives.find((it) => it.id === id);
+      if (!item) return null;
+      return [
+        { label: "Вернуть в бэклог", disabled: !item.start, onClick: () => contextUnschedule(id) },
+        { label: "Удалить", danger: true, onClick: () => contextDelete(id) },
+      ];
+    },
+  });
+  attachContextMenu(els.backlogScroll, {
+    resolve: (id) => {
+      const item = model.initiatives.find((it) => it.id === id);
+      if (!item) return null;
+      return [{ label: "Удалить", danger: true, onClick: () => contextDelete(id) }];
+    },
+  });
 }
 
 function focusSelected() {

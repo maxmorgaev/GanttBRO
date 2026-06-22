@@ -1458,6 +1458,12 @@
   box-shadow: var(--shadow-pop);
 }
 
+/* Класс .notif__menu задаёт display:flex и перебивал бы атрибут hidden
+   (авторский CSS > UA-правило [hidden]{display:none}). Возвращаем hidden. */
+.notif__menu[hidden] {
+  display: none;
+}
+
 .notif__head {
   display: flex;
   align-items: center;

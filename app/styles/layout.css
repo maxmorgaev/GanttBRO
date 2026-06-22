@@ -1013,6 +1013,26 @@
   background: var(--surface-3);
 }
 
+/* Карточка участника конфликт-группы (U13) */
+.dep-card--conflict {
+  border-color: color-mix(in srgb, var(--conflict) 38%, transparent);
+  background: color-mix(in srgb, var(--conflict) 8%, var(--surface-2));
+}
+
+.dep-card--conflict .dep-card__arrow {
+  color: var(--conflict);
+}
+
+.dep-leave {
+  margin-top: var(--sp-1);
+  justify-self: start;
+  color: var(--text-dim);
+}
+
+.dep-leave:hover {
+  color: var(--danger);
+}
+
 /* --- История --- */
 .history-list {
   display: grid;

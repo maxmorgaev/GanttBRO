@@ -13,6 +13,7 @@
    ============================================================ */
 
 import { STATUSES, quarterLabel } from "./model.js";
+import { conflictPartners } from "./conflicts.js";
 
 // ---------- Чистая логика ----------
 
@@ -256,6 +257,9 @@ function bodyBlock(item, ctx, cb) {
   // Зависимости (как есть)
   body.appendChild(dependenciesBlock(item, ctx, cb));
 
+  // Конфликты (U13)
+  body.appendChild(conflictsBlock(item, ctx, cb));
+
   // История
   body.appendChild(historyBlock(item));
 
@@ -298,6 +302,50 @@ function dependenciesBlock(item, ctx, cb) {
         card.appendChild(remove);
       }
       list.appendChild(card);
+    }
+  }
+  block.appendChild(list);
+  return block;
+}
+
+function conflictsBlock(item, ctx, cb) {
+  const block = el("div");
+  const headRow = el("div", "inspector__section-head");
+  headRow.appendChild(el("span", "inspector__section-label", "Конфликты"));
+  if (!ctx.isDemo) {
+    const addBtn = el("button", "link-btn", "Добавить");
+    addBtn.type = "button";
+    addBtn.addEventListener("click", () => cb.onAddConflict?.());
+    headRow.appendChild(addBtn);
+  }
+  block.appendChild(headRow);
+
+  const partners = conflictPartners(ctx.initiatives, item.id);
+  const list = el("div", "dep-list");
+  if (!partners.length) {
+    list.appendChild(el("div", "dep-empty", "Не в конфликт-группе."));
+  } else {
+    for (const partner of partners) {
+      const card = el("div", "dep-card dep-card--conflict");
+      card.appendChild(el("span", "dep-card__arrow", "⚔"));
+      const text = el("span", "dep-card__text");
+      text.appendChild(el("strong", null, partner.title));
+      text.appendChild(el("small", null, partner.status));
+      card.appendChild(text);
+      if (!ctx.isDemo) {
+        const remove = el("button", "dep-card__remove", "×");
+        remove.type = "button";
+        remove.setAttribute("aria-label", "Убрать из конфликт-группы");
+        remove.addEventListener("click", () => cb.onRemoveConflict?.(partner.id));
+        card.appendChild(remove);
+      }
+      list.appendChild(card);
+    }
+    if (!ctx.isDemo) {
+      const leave = el("button", "link-btn dep-leave", "Выйти из группы");
+      leave.type = "button";
+      leave.addEventListener("click", () => cb.onLeaveConflict?.());
+      list.appendChild(leave);
     }
   }
   block.appendChild(list);

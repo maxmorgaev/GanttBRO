@@ -174,6 +174,9 @@ export function renderBars(timelineEl, ctx, callbacks = {}) {
     bar.title = `${item.title}\n${formatRu(item.start)} → ${formatRu(item.end)}`;
     if (item.status === "Завершено") bar.classList.add("is-done");
     if (item.id === ctx.selectedId) bar.classList.add("is-selected");
+    if (ctx.conflictIds?.has(item.id)) bar.classList.add("is-conflict"); // U13
+
+
 
     if (!ctx.isDemo) bar.appendChild(handle("left"));
     if (width >= LABEL_INSIDE_MIN) bar.appendChild(el("span", "bar__label", item.title));

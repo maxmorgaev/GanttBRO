@@ -36,6 +36,7 @@ import {
 } from "./teams.js";
 import { renderLanes } from "./lanes.js";
 import { renderModeSwitch, readMode, writeMode } from "./viewmodes.js";
+import { conflictMemberIds, addConflict, removeConflict } from "./conflicts.js";
 import { state as model, hydrate, toPlan } from "./state.js";
 
 const isDemoRoute = new URLSearchParams(window.location.search).get("demo") === "1";
@@ -313,6 +314,7 @@ function drawLanes() {
       teams: model.teams,
       selectedId: model.selectedId,
       isDemo: state.isDemo,
+      conflictIds: conflictMemberIds(model.initiatives),
       dayWidth: view.dayWidth,
       labelWidth: view.labelWidth,
     },
@@ -353,6 +355,7 @@ function drawBars() {
       initiatives: model.initiatives,
       selectedId: model.selectedId,
       isDemo: state.isDemo,
+      conflictIds: conflictMemberIds(model.initiatives),
       dayWidth: view.dayWidth,
       labelWidth: view.labelWidth,
     },
@@ -404,6 +407,9 @@ function drawInspector() {
       onFocus: focusSelected,
       onAddDependency: addDependency,
       onRemoveDependency: removeDependency,
+      onAddConflict: addConflictToSelected,
+      onRemoveConflict: removeConflictMember,
+      onLeaveConflict: () => removeConflictMember(model.selectedId),
     }
   );
 }
@@ -511,6 +517,39 @@ function removeDependency(depId) {
   item.dependencies = (item.dependencies || []).filter((id) => id !== depId);
   item.history = pushHistory(item.history, "Удалена зависимость", historyStamp());
   drawInspector();
+  scheduleSave();
+}
+
+// Конфликт-группа (U13): добавить конкурента к выбранной (prompt-выбор).
+function addConflictToSelected() {
+  if (state.isDemo) return;
+  const item = model.initiatives.find((it) => it.id === model.selectedId);
+  if (!item) return;
+  const candidates = model.initiatives.filter(
+    (it) => it.id !== item.id && (!item.conflictGroup || it.conflictGroup !== item.conflictGroup)
+  );
+  if (!candidates.length) return;
+  const listText = candidates.map((it, i) => `${i + 1}. ${it.title}`).join("\n");
+  const answer = window.prompt(`Конфликт с какой инициативой?\n${listText}`);
+  const index = Number(answer) - 1;
+  if (!Number.isInteger(index) || !candidates[index]) return;
+  model.initiatives = addConflict(
+    model.initiatives,
+    item.id,
+    candidates[index].id,
+    () => `cg-${Date.now()}`
+  );
+  drawInspector();
+  drawTimelineBody();
+  scheduleSave();
+}
+
+// Убрать инициативу из конфликт-группы (распад при <2).
+function removeConflictMember(id) {
+  if (state.isDemo || !id) return;
+  model.initiatives = removeConflict(model.initiatives, id);
+  drawInspector();
+  drawTimelineBody();
   scheduleSave();
 }
 

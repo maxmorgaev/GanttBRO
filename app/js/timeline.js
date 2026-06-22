@@ -8,6 +8,7 @@
    ============================================================ */
 
 import { PLAN_RANGE_START, PLAN_RANGE_END } from "./model.js";
+import { holidayRuns } from "./holidays.js";
 
 export const RANGE_START = PLAN_RANGE_START; // 2026-01-01
 export const RANGE_END = PLAN_RANGE_END; // 2029-12-31
@@ -191,6 +192,15 @@ export function renderTimeline(timelineEl, opts = {}) {
 
   const totalWidth = labelWidth + TOTAL_DAYS * dayWidth;
   timelineEl.style.width = `${totalWidth}px`;
+
+  // Бледная заливка праздников РФ — первым слоем сетки (под засечками).
+  // Выходные фоном не заливаем (решение U2): их ритм задают границы недель.
+  for (const run of holidayRuns(RANGE_START, RANGE_END)) {
+    const fill = el("div", "tl-fill tl-fill--holiday");
+    fill.style.left = `${labelWidth + dayIndex(run.startIso) * dayWidth}px`;
+    fill.style.width = `${run.days * dayWidth}px`;
+    grid.appendChild(fill);
+  }
 
   // Угол левой колонки
   header.appendChild(el("div", "tl-corner", "Инициатива"));

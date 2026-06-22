@@ -1,16 +1,18 @@
 /* ============================================================
-   GanttBRO v2 — точка входа: bootstrap + авторизация
-   Каркас (U1): экран входа + пустое рабочее пространство.
-   Бизнес-логики и рендера инициатив здесь нет — движок и
-   рендер-модули (state/model/timeline/bars/…) придут в U3+.
-   План загружается, чтобы подтвердить связь с api.php, но не
-   отрисовывается: рабочее пространство пока пустое.
-   Паттерны входа взяты из legacy/app.js (init / login /
-   openWorkspace / showLogin / configureAccessMode).
+   GanttBRO v2 — точка входа: bootstrap + авторизация + сборка вида
+   Оркестратор по HLD: main → state, main → timeline/bars.
+   Грузит план, наполняет состояние (state.hydrate), монтирует сетку
+   (U4/U5) и бары (U6). Drag/resize меняет даты в состоянии и
+   сохраняется на сервере (дебаунс). Демо — read-only.
+   Паттерны входа из legacy/app.js (init / login / openWorkspace /
+   showLogin / configureAccessMode); сохранение — flushServerSave.
+   Бэклог/инспектор/режимы/конфликты — в следующих юнитах.
    ============================================================ */
 
 import { apiRequest } from "./api.js";
 import { renderTimeline } from "./timeline.js";
+import { renderBars } from "./bars.js";
+import { state as model, hydrate, toPlan } from "./state.js";
 
 const isDemoRoute = new URLSearchParams(window.location.search).get("demo") === "1";
 
@@ -39,13 +41,15 @@ const els = {
   logoutBtn: document.querySelector("#logoutBtn"),
 };
 
+// Сессия/UI. Данные плана живут в модуле state.js (`model`).
 const state = {
   isDemo: isDemoRoute,
   username: "",
-  // Сырой план с сервера. Нормализация/модель — в U3, рендер — в U4+.
-  plan: null,
   sidebarCollapsed: isDemoRoute,
 };
+
+let view = null; // результат renderTimeline (dayWidth/labelWidth/…)
+let saveTimer = null;
 
 init();
 
@@ -111,21 +115,19 @@ async function login(event) {
 }
 
 async function logout() {
+  window.clearTimeout(saveTimer);
   try {
     await apiRequest(state.isDemo ? "demo_logout" : "logout", { method: "POST" });
   } catch (error) {
     console.warn("Не удалось закрыть сессию", error);
   }
-  state.plan = null;
   state.username = "";
   showLogin();
 }
 
 async function openWorkspace(username) {
-  // Подтверждаем связь с бэкендом: грузим план. Рендер инициатив —
-  // в U4+, поэтому ответ только сохраняем в state, пространство пустое.
   const response = await apiRequest(state.isDemo ? "demo_plan" : "plan");
-  state.plan = response;
+  hydrate(response, { isDemo: state.isDemo });
 
   state.username = username;
   els.userName.textContent = username;
@@ -138,15 +140,11 @@ async function openWorkspace(username) {
   els.appShell.hidden = false;
   els.appShell.classList.toggle("is-demo", state.isDemo);
 
-  mountTimeline();
+  renderWorkspace({ scrollToToday: true });
 
-  if (state.isDemo) {
-    setSaveState("Демо · только просмотр");
-  } else if (!Array.isArray(response.initiatives)) {
-    setSaveState("Новый план");
-  } else {
-    setSaveState("План загружен");
-  }
+  if (state.isDemo) setSaveState("Демо · только просмотр");
+  else if (!model.initiatives.length) setSaveState("План пуст");
+  else setSaveState("План загружен");
 }
 
 function showLogin(message = "") {
@@ -162,11 +160,54 @@ function showLogin(message = "") {
   );
 }
 
-function mountTimeline() {
-  // U4: сетка диапазона/месяцев/недель + «сегодня». Бары — в U6.
-  const view = renderTimeline(els.timeline);
-  els.ganttScroll.scrollLeft =
-    view.todayX != null ? Math.max(0, view.todayX - view.labelWidth - 40) : 0;
+function renderWorkspace({ scrollToToday = false } = {}) {
+  // U4/U5: сетка + праздники. U6: бары из состояния.
+  view = renderTimeline(els.timeline);
+  drawBars();
+  if (scrollToToday) {
+    els.ganttScroll.scrollLeft =
+      view.todayX != null ? Math.max(0, view.todayX - view.labelWidth - 40) : 0;
+  }
+}
+
+function drawBars() {
+  renderBars(
+    els.timeline,
+    {
+      initiatives: model.initiatives,
+      selectedId: model.selectedId,
+      isDemo: state.isDemo,
+      dayWidth: view.dayWidth,
+      labelWidth: view.labelWidth,
+    },
+    {
+      onSelect: (id) => {
+        model.selectedId = id;
+        drawBars();
+      },
+      onChange: () => setSaveState("Изменено…"),
+      onCommit: () => scheduleSave(),
+    }
+  );
+}
+
+// Дебаунс-сохранение плана на сервер (включая teams). Демо — read-only.
+function scheduleSave() {
+  if (state.isDemo) return;
+  window.clearTimeout(saveTimer);
+  setSaveState("Сохраняю…");
+  saveTimer = window.setTimeout(flushSave, 400);
+}
+
+async function flushSave() {
+  if (state.isDemo) return;
+  try {
+    await apiRequest("plan", { method: "POST", body: JSON.stringify(toPlan()) });
+    setSaveState("Сохранено");
+  } catch (error) {
+    setSaveState("Ошибка сохранения");
+    if (error.status === 401) showLogin("Сессия завершена. Войдите снова.");
+  }
 }
 
 function toggleSidebar() {

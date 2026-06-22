@@ -37,6 +37,14 @@ import {
 import { renderLanes } from "./lanes.js";
 import { renderModeSwitch, readMode, writeMode } from "./viewmodes.js";
 import { conflictMemberIds, addConflict, removeConflict } from "./conflicts.js";
+import {
+  renderNotifications,
+  refreshCommentList,
+  readDemoAuthor,
+  saveDemoAuthor,
+  COMMENTS_POLL_MS,
+} from "./comments.js";
+import { normalizeComments } from "./model.js";
 import { state as model, hydrate, toPlan } from "./state.js";
 
 const isDemoRoute = new URLSearchParams(window.location.search).get("demo") === "1";
@@ -87,6 +95,13 @@ const els = {
   userAvatar: document.querySelector("#userAvatar"),
   userName: document.querySelector("#userName"),
   logoutBtn: document.querySelector("#logoutBtn"),
+  // Колокольчик уведомлений (комментарии) — только обычный вход
+  notifWrap: document.querySelector("#notifWrap"),
+  notificationBtn: document.querySelector("#notificationBtn"),
+  notificationBadge: document.querySelector("#notificationBadge"),
+  notificationMenu: document.querySelector("#notificationMenu"),
+  notificationSummary: document.querySelector("#notificationSummary"),
+  notificationList: document.querySelector("#notificationList"),
 };
 
 // Сессия/UI. Данные плана живут в модуле state.js (`model`).
@@ -94,10 +109,13 @@ const state = {
   isDemo: isDemoRoute,
   username: "",
   sidebarCollapsed: isDemoRoute,
+  comments: [], // серверный тред (U15) — отдельно от плана
+  unreadCount: 0,
 };
 
 let view = null; // результат renderTimeline (dayWidth/labelWidth/…)
 let saveTimer = null;
+let commentsPollTimer = null;
 
 init();
 
@@ -233,6 +251,10 @@ async function login(event) {
 
 async function logout() {
   window.clearTimeout(saveTimer);
+  window.clearTimeout(commentsPollTimer);
+  closeNotifMenu();
+  state.comments = [];
+  state.unreadCount = 0;
   try {
     await apiRequest(state.isDemo ? "demo_logout" : "logout", { method: "POST" });
   } catch (error) {
@@ -266,6 +288,13 @@ async function openWorkspace(username) {
   if (state.isDemo) setSaveState("Демо · только просмотр");
   else if (!model.initiatives.length) setSaveState("План пуст");
   else setSaveState("План загружен");
+
+  // Комментарии (U15): колокольчик — только обычный вход; тред грузим в
+  // обоих режимах (демо пишет, владелец читает); polling — только не-демо.
+  els.notifWrap.hidden = state.isDemo;
+  wireNotifications();
+  loadComments();
+  startCommentsPolling();
 }
 
 function showLogin(message = "") {
@@ -400,6 +429,8 @@ function drawInspector() {
       teams: model.teams,
       initiatives: model.initiatives,
       isDemo: state.isDemo,
+      comments: state.comments,
+      demoAuthor: state.isDemo ? readDemoAuthor() : "",
     },
     {
       onEdit: editSelected,
@@ -410,6 +441,7 @@ function drawInspector() {
       onAddConflict: addConflictToSelected,
       onRemoveConflict: removeConflictMember,
       onLeaveConflict: () => removeConflictMember(model.selectedId),
+      onSubmitComment: submitComment,
     }
   );
 }
@@ -595,6 +627,126 @@ async function flushSave() {
   } catch (error) {
     setSaveState("Ошибка сохранения");
     if (error.status === 401) showLogin("Сессия завершена. Войдите снова.");
+  }
+}
+
+// ============================================================
+// Комментарии (U15, R15) — серверный тред + колокольчик уведомлений
+// ============================================================
+
+// Загрузить тред с сервера. Доступен и в демо (require_comment_access).
+// silent — фоновый poll (без логов/редиректа на экран входа).
+async function loadComments({ silent = false } = {}) {
+  try {
+    const response = await apiRequest("comments");
+    state.comments = normalizeComments(response.comments || []);
+    state.unreadCount = Number(response.unreadCount) || 0;
+    if (!state.isDemo) drawNotifications();
+    refreshCommentList(els.inspector, {
+      selected: model.initiatives.find((it) => it.id === model.selectedId) || null,
+      comments: state.comments,
+    });
+  } catch (error) {
+    if (!silent) {
+      console.warn("Не удалось загрузить комментарии", error);
+      if (error.status === 401) showLogin("Сессия завершена. Войдите снова.");
+    }
+  }
+}
+
+// Периодический опрос (паттерн legacy). В демо не запускается.
+function startCommentsPolling() {
+  window.clearTimeout(commentsPollTimer);
+  if (state.isDemo) return;
+  commentsPollTimer = window.setTimeout(async function poll() {
+    await loadComments({ silent: true });
+    commentsPollTimer = window.setTimeout(poll, COMMENTS_POLL_MS);
+  }, COMMENTS_POLL_MS);
+}
+
+// Отправка комментария из формы инспектора (демо). Бросает на ошибке —
+// форма (comments.js) покажет сообщение; на успехе перерисовываем тред.
+async function submitComment(author, text) {
+  const item = model.initiatives.find((it) => it.id === model.selectedId);
+  if (!item) throw new Error("Выберите инициативу.");
+  const response = await apiRequest("comments", {
+    method: "POST",
+    body: JSON.stringify({ initiativeId: item.id, author, text }),
+  });
+  saveDemoAuthor(author);
+  state.comments = normalizeComments(
+    response.comments || [...state.comments, response.comment]
+  );
+  state.unreadCount = Number(response.unreadCount) || state.unreadCount;
+  drawInspector(); // тред обновится, поле текста очистится, имя — из localStorage
+}
+
+// Перерисовать дропдаун уведомлений (только обычный вход).
+function drawNotifications() {
+  if (state.isDemo) return;
+  renderNotifications(
+    {
+      badge: els.notificationBadge,
+      summary: els.notificationSummary,
+      list: els.notificationList,
+    },
+    {
+      comments: state.comments,
+      unreadCount: state.unreadCount,
+      titleOf: (id) =>
+        model.initiatives.find((it) => it.id === id)?.title || "Инициатива удалена",
+    },
+    { onJump: jumpToComment }
+  );
+}
+
+// Клик по уведомлению: выбрать инициативу, прокрутить к бару, закрыть меню.
+function jumpToComment(initiativeId) {
+  closeNotifMenu();
+  selectInitiative(initiativeId);
+  const item = model.initiatives.find((it) => it.id === initiativeId);
+  if (item?.start) window.requestAnimationFrame(focusSelected);
+}
+
+let notifWired = false;
+function wireNotifications() {
+  if (notifWired || state.isDemo) return;
+  notifWired = true;
+  els.notificationBtn.addEventListener("click", toggleNotifMenu);
+  document.addEventListener("click", (event) => {
+    if (els.notificationMenu.hidden) return;
+    if (!els.notifWrap.contains(event.target)) closeNotifMenu();
+  });
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape") closeNotifMenu();
+  });
+}
+
+async function toggleNotifMenu(event) {
+  event.stopPropagation();
+  const open = els.notificationMenu.hidden;
+  els.notificationMenu.hidden = !open;
+  els.notificationBtn.setAttribute("aria-expanded", String(open));
+  if (open) {
+    drawNotifications();
+    if (state.unreadCount > 0) await markCommentsRead();
+  }
+}
+
+function closeNotifMenu() {
+  els.notificationMenu.hidden = true;
+  els.notificationBtn.setAttribute("aria-expanded", "false");
+}
+
+// Пометить тред прочитанным (обнуляет бейдж на сервере и в состоянии).
+async function markCommentsRead() {
+  try {
+    const response = await apiRequest("comments_read", { method: "POST" });
+    state.comments = normalizeComments(response.comments || state.comments);
+    state.unreadCount = 0;
+    drawNotifications();
+  } catch (error) {
+    console.warn("Не удалось отметить комментарии прочитанными", error);
   }
 }
 

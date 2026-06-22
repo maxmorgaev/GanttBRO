@@ -156,6 +156,41 @@ export function normalizePlan(plan = {}, { strict = false } = {}) {
 }
 
 /**
+ * Нормализовать серверный тред комментариев (U15, R15). Чистая, как
+ * `normalizeComments` в legacy/app.js: чинит поля, проставляет дефолты,
+ * отбрасывает записи без `initiativeId`/`text`. Применяется на загрузке
+ * и после отправки (форма инспектора / polling).
+ * @param {unknown} source - массив сырых комментариев из api.php
+ * @returns {{id:string, initiativeId:string, author:string, text:string,
+ *            createdAt:string}[]}
+ */
+export function normalizeComments(source) {
+  if (!Array.isArray(source)) return [];
+  return source
+    .filter((raw) => raw && typeof raw === "object" && !Array.isArray(raw))
+    .map((raw, index) => ({
+      id: cleanText(raw.id, 160) || `comment-${index + 1}`,
+      initiativeId: cleanText(raw.initiativeId, 160),
+      author: cleanText(raw.author, 80) || "Без имени",
+      text: cleanText(raw.text, 2000),
+      createdAt: cleanText(raw.createdAt, 80),
+    }))
+    .filter((comment) => comment.initiativeId && comment.text);
+}
+
+/**
+ * Комментарии одной инициативы, новые сверху (по `createdAt`).
+ * @param {object[]} comments
+ * @param {string} initiativeId
+ * @returns {object[]}
+ */
+export function commentsForInitiative(comments, initiativeId) {
+  return (Array.isArray(comments) ? comments : [])
+    .filter((comment) => comment.initiativeId === initiativeId)
+    .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+}
+
+/**
  * Подпись квартала по дате начала: «Q3 2026». Без даты — null.
  * @param {string|null} start
  * @returns {string|null}

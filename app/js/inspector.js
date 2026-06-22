@@ -14,6 +14,7 @@
 
 import { STATUSES, quarterLabel } from "./model.js";
 import { conflictPartners } from "./conflicts.js";
+import { renderCommentsSection } from "./comments.js";
 
 // ---------- Чистая логика ----------
 
@@ -136,9 +137,10 @@ export function buildInitiative(
  * Демо — поля заблокированы, действия/добавление зависимостей скрыты.
  * @param {HTMLElement} host - элемент .inspector
  * @param {{selected:object|null, teams:object[], initiatives:object[],
- *          isDemo:boolean}} ctx
+ *          isDemo:boolean, comments?:object[], demoAuthor?:string}} ctx
  * @param {{onEdit?:Function, onUnschedule?:Function, onFocus?:Function,
- *          onAddDependency?:Function, onRemoveDependency?:Function}} [cb]
+ *          onAddDependency?:Function, onRemoveDependency?:Function,
+ *          onSubmitComment?:(author:string, text:string)=>Promise<void>}} [cb]
  */
 export function renderInspector(host, ctx, cb = {}) {
   host.replaceChildren();
@@ -262,6 +264,19 @@ function bodyBlock(item, ctx, cb) {
 
   // История
   body.appendChild(historyBlock(item));
+
+  // Комментарии — серверный тред (U15, R15). Форма доступна только в демо.
+  body.appendChild(
+    renderCommentsSection(
+      {
+        selected: item,
+        comments: ctx.comments || [],
+        isDemo,
+        demoAuthor: ctx.demoAuthor || "",
+      },
+      { onSubmit: cb.onSubmitComment }
+    )
+  );
 
   // Действия (скрыты в демо)
   if (!isDemo) body.appendChild(actionsBlock(item, cb));

@@ -1339,6 +1339,201 @@
 }
 
 /* ============================================================
+   Комментарии инициативы — серверный тред (U15, R15)
+   ============================================================ */
+.comment-list {
+  display: grid;
+  gap: var(--sp-2);
+}
+
+.comment-card,
+.comment-empty {
+  padding: var(--sp-3) var(--sp-4);
+  border: 1px solid var(--line);
+  border-radius: var(--r-sm);
+  background: var(--surface-2);
+  font-size: var(--fz-xs);
+  line-height: var(--lh-snug);
+}
+
+.comment-empty {
+  border-style: dashed;
+  color: var(--text-dim);
+}
+
+.comment-meta {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--sp-3);
+  margin-bottom: var(--sp-2);
+}
+
+.comment-meta strong {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--fz-sm);
+  font-weight: var(--fw-medium);
+  color: var(--text);
+}
+
+.comment-meta span {
+  flex: 0 0 auto;
+  font-family: var(--font-mono);
+  font-size: var(--fz-2xs);
+  color: var(--text-dim);
+}
+
+.comment-card p {
+  margin: 0;
+  color: var(--text-muted);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.comment-form {
+  display: grid;
+  gap: var(--sp-3);
+  margin-top: var(--sp-4);
+  padding-top: var(--sp-4);
+  border-top: 1px solid var(--line);
+}
+
+.comment-form__submit {
+  width: 100%;
+}
+
+/* ============================================================
+   Колокольчик уведомлений — read-путь владельца (U15)
+   ============================================================ */
+.notif {
+  position: relative;
+  flex: 0 0 auto;
+}
+
+.demo-mode .notif {
+  display: none;
+}
+
+.notif__btn {
+  position: relative;
+}
+
+.notif__badge {
+  position: absolute;
+  top: -3px;
+  right: -3px;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 2px solid var(--surface-1);
+  border-radius: var(--r-pill);
+  background: var(--danger);
+  color: #fff;
+  font-size: var(--fz-2xs);
+  font-weight: var(--fw-bold);
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.notif__menu {
+  position: absolute;
+  top: calc(100% + var(--sp-2));
+  right: 0;
+  z-index: 60;
+  width: min(360px, calc(100vw - 24px));
+  max-height: min(520px, calc(100vh - 84px));
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-md);
+  background: var(--surface-4);
+  box-shadow: var(--shadow-pop);
+}
+
+.notif__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-4);
+  padding: var(--sp-3) var(--sp-4);
+  border-bottom: 1px solid var(--line);
+}
+
+.notif__head strong {
+  font-size: var(--fz-sm);
+  color: var(--text);
+}
+
+.notif__head span {
+  font-size: var(--fz-xs);
+  color: var(--text-dim);
+}
+
+.notif__list {
+  overflow-y: auto;
+  padding: var(--sp-1);
+}
+
+.notif-item {
+  display: grid;
+  gap: 2px;
+  width: 100%;
+  padding: var(--sp-3);
+  border: 0;
+  border-radius: var(--r-sm);
+  background: transparent;
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+}
+
+.notif-item:hover,
+.notif-item:focus-visible {
+  outline: 0;
+  background: var(--surface-3);
+}
+
+.notif-item strong {
+  overflow: hidden;
+  font-size: var(--fz-sm);
+  font-weight: var(--fw-medium);
+  line-height: var(--lh-tight);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.notif-item span {
+  font-family: var(--font-mono);
+  font-size: var(--fz-2xs);
+  color: var(--text-dim);
+}
+
+.notif-item p {
+  margin: 0;
+  font-size: var(--fz-xs);
+  line-height: var(--lh-snug);
+  color: var(--text-muted);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.notif-empty {
+  padding: var(--sp-6) var(--sp-4);
+  text-align: center;
+  font-size: var(--fz-sm);
+  color: var(--text-dim);
+}
+
+/* ============================================================
    Адаптив
    ============================================================ */
 

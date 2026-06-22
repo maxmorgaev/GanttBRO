@@ -367,6 +367,20 @@ tests/                    локальные node:test (не выгружает�
   - демо на клиенте: правка/импорт/экспорт/сброс отключены; на сервере: POST `?action=plan` только с demo-сессией → 401.
 - **Verification:** импорт реального экспорта v1 восстанавливает план; демо read-only.
 
+### U15. Серверный тред комментариев + колокольчик
+- **Status:** ✅ Готово (2026-06-23). Достройка R15: U9 перенёс в инспектор только «Описание» (singular `comment`), но серверный тред комментариев из v1 остался. Бэкенд уже был на месте — `app/api.php` перенёс из legacy эндпоинты `?action=comments` GET/POST, `comments_read` POST, `require_comment_access` (паритет демо-записи) и персист `data/comments.php`; `api.js` (generic `apiRequest`) их уже покрывал. Юнит — только фронт-обвязка.
+- **Goal:** серверный тред в инспекторе (список + форма), polling, демо-автор в localStorage, колокольчик уведомлений владельца (бейдж/дропдаун/mark-read) — полный паритет с v1.
+- **Requirements:** origin R15 (часть «комментарии», отложенная в U9).
+- **Dependencies:** U9.
+- **Files:** `app/js/model.js` (чистые `normalizeComments`/`commentsForInitiative`), `app/js/comments.js` (новый — секция инспектора, polling-refresh, дропдаун, демо-автор, `formatCommentDate`), `app/js/inspector.js` (монтаж секции), `app/js/main.js` (загрузка/polling/отправка/колокольчик/cleanup), `app/index.html` (разметка колокольчика + бамп `?v`), `app/styles/layout.css` (стили), `tests/comments.test.js`.
+- **Approach:** роли как в v1 — демо-стейкхолдеры пишут (форма в инспекторе, имя автора в localStorage), владелец читает новое через колокольчик в топбаре (скрыт в демо). Тред грузится в обоих режимах (`require_comment_access` пускает демо); polling 30s — только обычный вход. Polling точечно перерисовывает список открытой инициативы, не трогая форму/фокус; колокольчик закрывается по outside-click/Esc, на открытии помечает прочитанным. Строки в DOM только через `textContent` (KTD9).
+- **Patterns to follow:** `legacy/app.js` `renderInitiativeComments`/`submitComment`/`loadComments`/`startCommentsPolling`/`renderNotifications`/`markCommentsRead` (~1405–1599); `legacy/api.php` comments (бэкенд уже в `app/api.php`).
+- **Test scenarios:**
+  - `normalizeComments`: дефолты id/author, обрезка длины, отбрасывание записей без `initiativeId`/`text`.
+  - `commentsForInitiative`: фильтр по инициативе + новые сверху.
+  - Мок-рендер UI: тред владельца (read-only, фильтр по инициативе), демо (форма + имя из localStorage), дропдаун (бейдж/сводка/кросс-инициативный список).
+- **Verification:** локально — `node --test` + мок-рендер инспектора/демо/дропдауна (живого PHP нет). Живой раунд-трип (вход → загрузка треда → polling → отправка → mark-read) — только на reg.ru.
+
 ---
 
 ## Scope Boundaries

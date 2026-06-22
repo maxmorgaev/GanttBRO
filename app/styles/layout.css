@@ -643,6 +643,28 @@
   box-shadow: 0 0 8px var(--accent);
 }
 
+/* Вертикальный ориентир при перетаскивании из бэклога на таймлайн (U8) */
+.tl-drop-x {
+  position: absolute;
+  top: var(--tl-header-h);
+  bottom: 0;
+  width: 0;
+  border-left: 2px dashed var(--accent);
+  z-index: 7;
+  pointer-events: none;
+}
+
+/* Состояния перетаскивания карточек бэклога */
+.backlog-item.is-dragging {
+  opacity: 0.45;
+}
+
+.prio__list.is-drop {
+  outline: 1px dashed var(--accent-line);
+  outline-offset: 2px;
+  border-radius: var(--r-sm);
+}
+
 /* Ручки изменения длительности (по краям бара) */
 .bar__handle {
   position: absolute;

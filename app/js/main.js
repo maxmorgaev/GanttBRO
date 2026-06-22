@@ -12,6 +12,7 @@
 import { apiRequest } from "./api.js";
 import { renderTimeline } from "./timeline.js";
 import { renderBars, reorderScheduled } from "./bars.js";
+import { renderBacklog, enableTimelineDrop, setPriorityAndOrder } from "./backlog.js";
 import { state as model, hydrate, toPlan } from "./state.js";
 
 const isDemoRoute = new URLSearchParams(window.location.search).get("demo") === "1";
@@ -34,6 +35,8 @@ const els = {
   collapseSidebar: document.querySelector("#collapseSidebar"),
   timeline: document.querySelector("#timeline"),
   ganttScroll: document.querySelector("#ganttScroll"),
+  backlogScroll: document.querySelector("#backlogScroll"),
+  backlogCount: document.querySelector("#backlogCount"),
   saveState: document.querySelector("#saveState"),
   saveStateText: document.querySelector("#saveStateText"),
   userAvatar: document.querySelector("#userAvatar"),
@@ -140,6 +143,7 @@ async function openWorkspace(username) {
   els.appShell.hidden = false;
   els.appShell.classList.toggle("is-demo", state.isDemo);
 
+  wireDrops();
   renderWorkspace({ scrollToToday: true });
 
   if (state.isDemo) setSaveState("Демо · только просмотр");
@@ -161,13 +165,20 @@ function showLogin(message = "") {
 }
 
 function renderWorkspace({ scrollToToday = false } = {}) {
-  // U4/U5: сетка + праздники. U6: бары из состояния.
+  // U4/U5: сетка + праздники. U6: бары. U8: бэклог.
   view = renderTimeline(els.timeline);
   drawBars();
+  drawBacklog();
   if (scrollToToday) {
     els.ganttScroll.scrollLeft =
       view.todayX != null ? Math.max(0, view.todayX - view.labelWidth - 40) : 0;
   }
+}
+
+function selectInitiative(id) {
+  model.selectedId = id;
+  drawBars();
+  drawBacklog();
 }
 
 function drawBars() {
@@ -181,10 +192,7 @@ function drawBars() {
       labelWidth: view.labelWidth,
     },
     {
-      onSelect: (id) => {
-        model.selectedId = id;
-        drawBars();
-      },
+      onSelect: selectInitiative,
       onChange: () => setSaveState("Изменено…"),
       onCommit: () => scheduleSave(),
       onReorder: (id, toIndex) => {
@@ -194,6 +202,44 @@ function drawBars() {
       },
     }
   );
+}
+
+function drawBacklog() {
+  renderBacklog(
+    els.backlogScroll,
+    {
+      initiatives: model.initiatives,
+      selectedId: model.selectedId,
+      isDemo: state.isDemo,
+      countEl: els.backlogCount,
+    },
+    {
+      onSelect: selectInitiative,
+      onReorder: (id, priority, beforeId) => {
+        model.initiatives = setPriorityAndOrder(model.initiatives, id, priority, beforeId);
+        drawBacklog();
+        scheduleSave();
+      },
+    }
+  );
+}
+
+// Таймлайн как drop-цель для карточек бэклога (планирование из очереди).
+let dropWired = false;
+function wireDrops() {
+  if (dropWired || state.isDemo) return;
+  dropWired = true;
+  enableTimelineDrop(els.timeline, {
+    getView: () => view,
+    onSchedule: (id, dates) => {
+      const item = model.initiatives.find((it) => it.id === id);
+      if (!item) return;
+      Object.assign(item, dates);
+      drawBars();
+      drawBacklog();
+      scheduleSave();
+    },
+  });
 }
 
 // Дебаунс-сохранение плана на сервер (включая teams). Демо — read-only.

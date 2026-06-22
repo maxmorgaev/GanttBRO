@@ -6,6 +6,7 @@ ini_set('display_errors', '0');
 
 const MAX_BODY_SIZE = 2097152;
 const PLAN_PREFIX = "<?php http_response_code(404); exit; ?>\n";
+const TEAMS_LIMIT = 100;
 
 set_security_headers();
 $credentials = load_credentials();
@@ -100,9 +101,12 @@ try {
         $body = read_json_body();
         $initiatives = $body['initiatives'] ?? null;
         validate_plan($initiatives);
+        $teams = $body['teams'] ?? [];
+        validate_teams($teams);
         $plan = [
             'updatedAt' => gmdate('c'),
             'initiatives' => $initiatives,
+            'teams' => $teams,
         ];
         write_plan($plan);
         send_json(200, ['ok' => true, 'updatedAt' => $plan['updatedAt']]);
@@ -216,7 +220,7 @@ function read_plan(): array
 {
     $filename = plan_filename();
     if (!is_file($filename)) {
-        return ['initiatives' => null, 'updatedAt' => null];
+        return ['initiatives' => null, 'teams' => [], 'updatedAt' => null];
     }
     $content = file_get_contents($filename);
     if ($content === false || strpos($content, PLAN_PREFIX) !== 0) {
@@ -224,6 +228,10 @@ function read_plan(): array
     }
     $plan = json_decode(substr($content, strlen(PLAN_PREFIX)), true, 512, JSON_THROW_ON_ERROR);
     validate_plan($plan['initiatives'] ?? null);
+    // Аддитивно и обратно совместимо: старые файлы без `teams` грузятся как
+    // пустой список. На чтении не валидируем строго, чтобы план не падал.
+    $teams = $plan['teams'] ?? [];
+    $plan['teams'] = (is_array($teams) && array_is_list_compat($teams)) ? $teams : [];
     return $plan;
 }
 
@@ -465,6 +473,29 @@ function validate_plan($initiatives): void
     foreach ($initiatives as $index => $item) {
         if (!is_array($item) || !isset($item['id'], $item['title']) || !is_string($item['id']) || !is_string($item['title']) || $item['id'] === '' || $item['title'] === '') {
             throw new ApiException(400, 'У инициативы №' . ($index + 1) . ' нет id или названия.');
+        }
+    }
+}
+
+function validate_teams($teams): void
+{
+    if (!is_array($teams) || !array_is_list_compat($teams)) {
+        throw new ApiException(400, 'Поле teams должно быть массивом.');
+    }
+    if (count($teams) > TEAMS_LIMIT) {
+        throw new ApiException(400, 'Слишком много команд.');
+    }
+    foreach ($teams as $index => $team) {
+        if (
+            !is_array($team)
+            || !is_string($team['id'] ?? null) || ($team['id'] ?? '') === ''
+            || !is_string($team['name'] ?? null) || ($team['name'] ?? '') === ''
+            || !is_string($team['color'] ?? null) || !preg_match('/^#[0-9a-fA-F]{6}$/', $team['color'])
+        ) {
+            throw new ApiException(400, 'У команды №' . ($index + 1) . ' неверные поля (нужны id, name, color #RRGGBB).');
+        }
+        if (isset($team['order']) && !is_int($team['order'])) {
+            throw new ApiException(400, 'У команды №' . ($index + 1) . ' поле order должно быть целым числом.');
         }
     }
 }

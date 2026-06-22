@@ -1,0 +1,10 @@
+{
+  "name": "mos-gantt",
+  "version": "2.0.0",
+  "private": true,
+  "type": "module",
+  "description": "GanttBRO v2 — локальные тесты логики (node:test). Не выгружается по FTP.",
+  "scripts": {
+    "test": "node --test tests/*.test.js"
+  }
+}

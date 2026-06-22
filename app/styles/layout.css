@@ -770,6 +770,111 @@
 }
 
 /* ============================================================
+   Экран входа
+   ============================================================ */
+
+.auth-screen {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: var(--sp-6);
+  background:
+    radial-gradient(900px 500px at 50% -10%, rgba(91, 157, 255, 0.1), transparent 60%),
+    var(--bg);
+}
+
+.auth-card {
+  width: 100%;
+  max-width: 348px;
+  display: grid;
+  gap: var(--sp-5);
+  padding: var(--sp-8) var(--sp-7) var(--sp-7);
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
+  background: var(--surface-1);
+  box-shadow: var(--shadow-pop);
+}
+
+.auth-card__brand {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+}
+
+.auth-card__heading {
+  display: grid;
+  gap: var(--sp-2);
+}
+
+.auth-card__heading h1 {
+  font-size: var(--fz-xl);
+  font-weight: var(--fw-bold);
+  letter-spacing: -0.01em;
+  color: var(--text);
+}
+
+.auth-card__heading p {
+  font-size: var(--fz-sm);
+  line-height: var(--lh-snug);
+  color: var(--text-dim);
+}
+
+.auth-card__submit {
+  height: 38px;
+  margin-top: var(--sp-1);
+}
+
+.form-error {
+  margin: 0;
+  padding: var(--sp-3) var(--sp-4);
+  border: 1px solid rgba(243, 99, 91, 0.4);
+  border-radius: var(--r-sm);
+  background: rgba(243, 99, 91, 0.12);
+  color: var(--danger);
+  font-size: var(--fz-xs);
+  line-height: var(--lh-snug);
+}
+
+/* ============================================================
+   Пустые состояния каркаса (до подключения движка)
+   ============================================================ */
+
+.empty-note {
+  color: var(--text-dim);
+  font-size: var(--fz-sm);
+  line-height: var(--lh-snug);
+}
+
+.empty-note--center {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  max-width: 320px;
+  text-align: center;
+  color: var(--text-faint);
+}
+
+.inspector__empty {
+  display: grid;
+  gap: var(--sp-3);
+  padding: var(--sp-7) var(--sp-5);
+}
+
+.inspector__empty h2 {
+  font-size: var(--fz-lg);
+  font-weight: var(--fw-semibold);
+  color: var(--text-muted);
+}
+
+.inspector__empty p {
+  font-size: var(--fz-sm);
+  line-height: var(--lh-snug);
+  color: var(--text-dim);
+}
+
+/* ============================================================
    Адаптив
    ============================================================ */
 

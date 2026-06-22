@@ -11,7 +11,7 @@
 
 import { apiRequest } from "./api.js";
 import { renderTimeline } from "./timeline.js";
-import { renderBars } from "./bars.js";
+import { renderBars, reorderScheduled } from "./bars.js";
 import { state as model, hydrate, toPlan } from "./state.js";
 
 const isDemoRoute = new URLSearchParams(window.location.search).get("demo") === "1";
@@ -187,6 +187,11 @@ function drawBars() {
       },
       onChange: () => setSaveState("Изменено…"),
       onCommit: () => scheduleSave(),
+      onReorder: (id, toIndex) => {
+        model.initiatives = reorderScheduled(model.initiatives, id, toIndex);
+        drawBars();
+        scheduleSave();
+      },
     }
   );
 }

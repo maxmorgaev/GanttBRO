@@ -71,6 +71,49 @@ export function barGeometry(item, dayWidth, labelWidth = 0) {
   };
 }
 
+// ---------- Вертикальный reorder (U7) ----------
+
+// Порог (px) вертикального сдвига, ниже которого reorder не происходит.
+export const REORDER_THRESHOLD = 12;
+
+/**
+ * Целевой видимый индекс строки по вертикальному сдвигу в пикселях.
+ * Ниже порога — остаёмся на месте.
+ */
+export function targetIndexFromDelta(originalIndex, deltaPx, rowH, count, threshold = REORDER_THRESHOLD) {
+  if (Math.abs(deltaPx) < threshold) return originalIndex;
+  const offset = Math.round(deltaPx / rowH);
+  return Math.max(0, Math.min(count - 1, originalIndex + offset));
+}
+
+/** В каком зазоре рисовать линию-индикатор (слот вставки). */
+export function indicatorSlot(originalIndex, targetIndex) {
+  return targetIndex > originalIndex ? targetIndex + 1 : targetIndex;
+}
+
+/**
+ * Переставить инициативу к целевому видимому индексу среди запланированных
+ * (start && end). Чистая: возвращает новый массив, не мутируя исходный.
+ */
+export function reorderScheduled(initiatives, id, targetVisibleIndex) {
+  const arr = initiatives.slice();
+  const currentIndex = arr.findIndex((it) => it.id === id);
+  if (currentIndex < 0) return arr;
+  const [item] = arr.splice(currentIndex, 1);
+  const visible = arr.filter((it) => it.start && it.end);
+  const target = visible[targetVisibleIndex];
+  let insertIndex;
+  if (target) {
+    insertIndex = arr.findIndex((it) => it.id === target.id);
+  } else if (visible.length) {
+    insertIndex = arr.findIndex((it) => it.id === visible[visible.length - 1].id) + 1;
+  } else {
+    insertIndex = arr.length;
+  }
+  arr.splice(insertIndex, 0, item);
+  return arr;
+}
+
 // ---------- Рендер + взаимодействия ----------
 
 const STATUS_DOT = {
@@ -81,8 +124,9 @@ const STATUS_DOT = {
 };
 const LABEL_INSIDE_MIN = 64; // ширина бара, при которой подпись помещается внутри
 
-let active = null; // текущий drag: {id, type, startX, originalStart, originalEnd, barEl, item, callbacks, dayWidth, labelWidth}
+let active = null; // текущий drag: {id, type, startX, startY, originalStart, originalEnd, barEl, item, ctx, callbacks, rowIds, originalIndex, targetIndex, rowH, headerH}
 let listenersBound = false;
+let dropIndicator = null; // линия-вставка при вертикальном reorder (U7)
 
 /**
  * Отрисовать бары запланированных инициатив в слой .tl-bars.
@@ -102,6 +146,11 @@ export function renderBars(timelineEl, ctx, callbacks = {}) {
 
   // Высота таймлайна под количество строк (min-height:100% держит минимум).
   timelineEl.style.height = `${headerH + scheduled.length * rowH}px`;
+
+  // Линия-индикатор вставки (скрыта; показывается при вертикальном drag).
+  dropIndicator = el("div", "tl-drop-indicator hidden");
+  dropIndicator.style.left = `${ctx.labelWidth}px`;
+  layer.appendChild(dropIndicator);
 
   scheduled.forEach((item, index) => {
     const row = el("div", "tl-row" + (index % 2 ? " is-alt" : ""));
@@ -152,10 +201,13 @@ function bindBarEvents(bar, item, ctx, callbacks) {
   bar.addEventListener("pointerdown", (event) => {
     const edge = event.target.dataset.edge;
     event.preventDefault();
+    const rowIds = ctx.initiatives.filter((it) => it.start && it.end).map((it) => it.id);
+    const originalIndex = rowIds.indexOf(item.id);
     active = {
       id: item.id,
       type: edge ? `resize-${edge}` : "move",
       startX: event.clientX,
+      startY: event.clientY,
       originalStart: item.start,
       originalEnd: item.end,
       barEl: bar,
@@ -163,6 +215,11 @@ function bindBarEvents(bar, item, ctx, callbacks) {
       ctx,
       callbacks,
       changed: false,
+      rowIds,
+      originalIndex,
+      targetIndex: originalIndex,
+      rowH: cssNumber("--row-h", 30),
+      headerH: cssNumber("--tl-header-h", 64),
     };
     bar.setPointerCapture?.(event.pointerId);
   });
@@ -199,14 +256,41 @@ function onPointerMove(event) {
     repositionBar(active.barEl, item, ctx);
     active.callbacks.onChange?.(item.id, { start: item.start, end: item.end });
   }
+
+  // Вертикальный reorder при move: целевая строка + линия-индикатор.
+  if (active.type === "move") {
+    const dy = event.clientY - active.startY;
+    active.targetIndex = targetIndexFromDelta(active.originalIndex, dy, active.rowH, active.rowIds.length);
+    updateIndicator(active);
+  }
+}
+
+function updateIndicator(drag) {
+  if (!dropIndicator) return;
+  if (drag.targetIndex === drag.originalIndex) {
+    dropIndicator.classList.add("hidden");
+    return;
+  }
+  const slot = indicatorSlot(drag.originalIndex, drag.targetIndex);
+  dropIndicator.style.top = `${drag.headerH + slot * drag.rowH}px`;
+  dropIndicator.classList.remove("hidden");
 }
 
 function onPointerUp() {
   if (!active) return;
-  const { id, type, changed, callbacks } = active;
+  const { id, type, changed, originalIndex, targetIndex, callbacks } = active;
   active = null;
-  if (changed) callbacks.onCommit?.(id, type);
-  else if (type === "move") callbacks.onSelect?.(id);
+  if (dropIndicator) dropIndicator.classList.add("hidden");
+
+  const reordered = type === "move" && targetIndex !== originalIndex;
+  if (reordered) {
+    // onReorder перерисует вид (с учётом и новых дат, если менялись) и сохранит.
+    callbacks.onReorder?.(id, targetIndex);
+  } else if (changed) {
+    callbacks.onCommit?.(id, type);
+  } else if (type === "move") {
+    callbacks.onSelect?.(id);
+  }
 }
 
 function repositionBar(bar, item, ctx) {

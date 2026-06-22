@@ -620,6 +620,29 @@
   pointer-events: none;
 }
 
+/* Линия-индикатор вставки при вертикальном reorder (U7) */
+.tl-drop-indicator {
+  position: absolute;
+  right: 0;
+  height: 0;
+  border-top: 2px solid var(--accent);
+  box-shadow: 0 0 10px var(--accent-soft);
+  z-index: 8;
+  pointer-events: none;
+}
+
+.tl-drop-indicator::before {
+  content: "";
+  position: absolute;
+  left: -3px;
+  top: -4px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 8px var(--accent);
+}
+
 /* Ручки изменения длительности (по краям бара) */
 .bar__handle {
   position: absolute;

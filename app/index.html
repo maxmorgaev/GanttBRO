@@ -12,7 +12,7 @@
   />
   <link rel="stylesheet" href="styles/tokens.css?v=5" />
   <link rel="stylesheet" href="styles/base.css?v=5" />
-  <link rel="stylesheet" href="styles/layout.css?v=14" />
+  <link rel="stylesheet" href="styles/layout.css?v=15" />
 </head>
 <body>
   <!-- ============================ ЭКРАН ВХОДА ============================ -->
@@ -86,6 +86,12 @@
       <div class="top-actions">
         <div class="top-modes" id="modeSwitch"></div>
         <button class="btn btn--ghost top-teams" id="teamsBtn" type="button">Команды</button>
+        <button class="icon-btn top-data" id="dataBtn" type="button"
+                title="Импорт · экспорт · сброс" aria-label="Данные плана" aria-haspopup="true">
+          <svg viewBox="0 0 24 24" fill="currentColor">
+            <circle cx="12" cy="5" r="2" /><circle cx="12" cy="12" r="2" /><circle cx="12" cy="19" r="2" />
+          </svg>
+        </button>
 
         <!-- Колокольчик уведомлений (комментарии). Виден только в обычном
              входе; в демо скрыт (читает владелец, пишут стейкхолдеры). -->
@@ -240,6 +246,9 @@
     </div>
   </dialog>
 
-  <script type="module" src="js/main.js?v=15"></script>
+  <!-- Скрытый input для импорта плана (U14) -->
+  <input type="file" id="importFile" accept=".json,application/json" hidden />
+
+  <script type="module" src="js/main.js?v=16"></script>
 </body>
 </html>

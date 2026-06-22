@@ -21,9 +21,11 @@ import {
 } from "./inspector.js";
 import {
   attachContextMenu,
+  openContextMenu,
   removeInitiative,
   unscheduleInitiative,
 } from "./contextmenu.js";
+import { parseImport, buildExport, emptyPlan, exportFilename } from "./importexport.js";
 import {
   renderTeamsManager,
   wireTeamsDialog,
@@ -83,6 +85,9 @@ const els = {
   newComment: document.querySelector("#newComment"),
   initiativeFormError: document.querySelector("#initiativeFormError"),
   modeSwitch: document.querySelector("#modeSwitch"),
+  // Данные плана (импорт/экспорт/сброс)
+  dataBtn: document.querySelector("#dataBtn"),
+  importFile: document.querySelector("#importFile"),
   // Диалог команд
   teamsBtn: document.querySelector("#teamsBtn"),
   teamsDialog: document.querySelector("#teamsDialog"),
@@ -189,6 +194,71 @@ function bindEvents() {
       onAdd: addTeamAction,
     }
   );
+  // Данные плана (U14) — импорт/экспорт/сброс; в демо кнопка скрыта.
+  els.dataBtn.addEventListener("click", openDataMenu);
+  els.importFile.addEventListener("change", handleImportFile);
+}
+
+// ============================================================
+// Импорт / экспорт / сброс (U14, R26–R28). Демо — всё отключено.
+// ============================================================
+
+function openDataMenu() {
+  if (state.isDemo) return;
+  const rect = els.dataBtn.getBoundingClientRect();
+  openContextMenu(rect.right, rect.bottom + 4, [
+    { label: "Импорт плана…", onClick: () => els.importFile.click() },
+    { label: "Экспорт плана", onClick: exportPlanAction },
+    { label: "Сбросить план", danger: true, onClick: resetPlanAction },
+  ]);
+}
+
+function exportPlanAction() {
+  if (state.isDemo) return;
+  const payload = buildExport(
+    { initiatives: model.initiatives, teams: model.teams },
+    { generatedAt: new Date().toISOString() }
+  );
+  const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = exportFilename();
+  link.click();
+  URL.revokeObjectURL(url);
+  setSaveState("План экспортирован");
+}
+
+async function handleImportFile(event) {
+  const [file] = event.target.files || [];
+  event.target.value = ""; // позволить повторный выбор того же файла
+  if (state.isDemo || !file) return;
+  try {
+    const text = await file.text();
+    const plan = parseImport(text);
+    const count = plan.initiatives.length;
+    if (!window.confirm(`Импортировать ${count} инициатив(ы)? Текущий план будет заменён.`)) return;
+    applyImportedPlan(plan);
+    setSaveState("План импортирован");
+  } catch (error) {
+    window.alert(`Не удалось импортировать: ${error.message}`);
+  }
+}
+
+function resetPlanAction() {
+  if (state.isDemo) return;
+  if (!window.confirm("Сбросить план? Все инициативы и команды будут удалены.")) return;
+  applyImportedPlan(emptyPlan());
+  setSaveState("План сброшен");
+}
+
+// Заменить план (импорт/сброс): обновить состояние, перерисовать, сохранить.
+function applyImportedPlan(plan) {
+  model.initiatives = plan.initiatives;
+  model.teams = plan.teams;
+  model.selectedId = null;
+  renderWorkspace({ scrollToToday: true });
+  scheduleSave();
 }
 
 // --- Менеджер команд (U11) ---

@@ -244,12 +244,18 @@ export function renderTimeline(timelineEl, opts = {}) {
     grid.appendChild(week);
   }
 
-  // «Сегодня» — реальная дата (если в диапазоне)
+  // «Сегодня» — реальная дата (если в диапазоне). Вертикальная линия идёт
+  // по рабочей области, а ярлык-флаг рендерим в шапке, чтобы он не
+  // перекрывал верхнюю инициативу.
   const tx = todayX(dayWidth, labelWidth, now);
   if (tx != null) {
     const today = el("div", "tl-today");
     today.style.left = `${tx}px`;
     grid.appendChild(today);
+
+    const flag = el("div", "tl-today-flag", "сегодня");
+    flag.style.left = `${tx}px`;
+    header.appendChild(flag);
   }
 
   return { dayWidth, totalWidth, todayX: tx, labelWidth };

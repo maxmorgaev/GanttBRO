@@ -112,9 +112,15 @@ export function renderBacklog(scrollEl, ctx, callbacks = {}) {
     for (const item of group.items) {
       list.appendChild(backlogCard(item, ctx, callbacks));
     }
+    // Пустая секция: заглушка-подсказка (и заодно видимая drop-цель).
+    if (!group.items.length) {
+      list.appendChild(el("div", "prio__empty", "Перетащите сюда"));
+    }
 
-    if (!ctx.isDemo) wireListDrop(list, group.key, callbacks);
     section.appendChild(list);
+    // Drop вешаем на всю секцию (а не только список) — тогда перенос в
+    // другой приоритет работает даже над пустой/заголовочной зоной.
+    if (!ctx.isDemo) wireSectionDrop(section, list, group.key, callbacks);
     scrollEl.appendChild(section);
   }
 }
@@ -155,19 +161,20 @@ function backlogCard(item, ctx, callbacks) {
   return card;
 }
 
-// Секция как drop-цель: смена приоритета + позиция (перед карточкой под курсором).
-function wireListDrop(list, priority, callbacks) {
-  list.addEventListener("dragover", (event) => {
+// Секция как drop-цель: смена приоритета + позиция (перед карточкой под
+// курсором). Слушатели на всей секции (head + list), подсветка — на списке.
+function wireSectionDrop(section, list, priority, callbacks) {
+  section.addEventListener("dragover", (event) => {
     if (!draggedId) return;
     event.preventDefault();
     event.dataTransfer.dropEffect = "move";
     list.classList.add("is-drop");
   });
-  list.addEventListener("dragleave", (event) => {
-    if (list.contains(event.relatedTarget)) return;
+  section.addEventListener("dragleave", (event) => {
+    if (section.contains(event.relatedTarget)) return;
     list.classList.remove("is-drop");
   });
-  list.addEventListener("drop", (event) => {
+  section.addEventListener("drop", (event) => {
     if (!draggedId) return;
     event.preventDefault();
     list.classList.remove("is-drop");

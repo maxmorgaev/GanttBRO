@@ -10,9 +10,9 @@
     href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap&subset=cyrillic,latin"
     rel="stylesheet"
   />
-  <link rel="stylesheet" href="styles/tokens.css?v=5" />
+  <link rel="stylesheet" href="styles/tokens.css?v=6" />
   <link rel="stylesheet" href="styles/base.css?v=5" />
-  <link rel="stylesheet" href="styles/layout.css?v=16" />
+  <link rel="stylesheet" href="styles/layout.css?v=17" />
 </head>
 <body>
   <!-- ============================ ЭКРАН ВХОДА ============================ -->
@@ -60,8 +60,11 @@
   <div class="app-shell hidden" id="appShell" hidden>
     <!-- ------------------------------ ТОПБАР ------------------------------ -->
     <header class="topbar">
-      <button class="icon-btn" id="collapseSidebar" type="button"
-              title="Свернуть панель" aria-label="Свернуть панель" aria-expanded="true">
+      <!-- Бургер-меню: импорт / экспорт / сброс плана (R26–R28). Свёртка
+           панели переехала к заголовку «Бэклог». В демо скрыт (.top-data). -->
+      <button class="icon-btn top-data" id="dataBtn" type="button"
+              title="Меню · импорт / экспорт / сброс" aria-label="Меню данных плана"
+              aria-haspopup="true">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
           <line x1="3" y1="6" x2="21" y2="6" /><line x1="3" y1="12" x2="21" y2="12" /><line x1="3" y1="18" x2="21" y2="18" />
         </svg>
@@ -85,13 +88,15 @@
 
       <div class="top-actions">
         <div class="top-modes" id="modeSwitch"></div>
+
+        <!-- Масштаб диаграммы (zoom in / out) — как в legacy -->
+        <div class="zoom" id="zoomControl" role="group" aria-label="Масштаб диаграммы">
+          <button id="zoomOutBtn" type="button" title="Отдалить" aria-label="Отдалить">−</button>
+          <span class="zoom__value" id="zoomValue">100%</span>
+          <button id="zoomInBtn" type="button" title="Приблизить" aria-label="Приблизить">+</button>
+        </div>
+
         <button class="btn btn--ghost top-teams" id="teamsBtn" type="button">Команды</button>
-        <button class="icon-btn top-data" id="dataBtn" type="button"
-                title="Импорт · экспорт · сброс" aria-label="Данные плана" aria-haspopup="true">
-          <svg viewBox="0 0 24 24" fill="currentColor">
-            <circle cx="12" cy="5" r="2" /><circle cx="12" cy="12" r="2" /><circle cx="12" cy="19" r="2" />
-          </svg>
-        </button>
 
         <!-- Колокольчик уведомлений (комментарии). Виден только в обычном
              входе; в демо скрыт (читает владелец, пишут стейкхолдеры). -->
@@ -136,7 +141,16 @@
       <aside class="sidebar">
         <div class="sidebar__head">
           <span class="sidebar__title">Бэклог</span>
-          <span class="count" id="backlogCount">0</span>
+          <button class="icon-btn sidebar__collapse" id="collapseSidebar" type="button"
+                  title="Свернуть панель" aria-label="Свернуть панель" aria-expanded="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                 stroke-linecap="round" stroke-linejoin="round">
+              <rect x="3" y="4" width="18" height="16" rx="2" />
+              <line x1="9" y1="4" x2="9" y2="20" />
+              <polyline points="15 9 12 12 15 15" />
+            </svg>
+          </button>
+          <span class="count sidebar__count" id="backlogCount">0</span>
           <button class="icon-btn sidebar__add" id="addInitiativeBtn" type="button"
                   title="Добавить инициативу" aria-label="Добавить инициативу">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
@@ -249,6 +263,6 @@
   <!-- Скрытый input для импорта плана (U14) -->
   <input type="file" id="importFile" accept=".json,application/json" hidden />
 
-  <script type="module" src="js/main.js?v=16"></script>
+  <script type="module" src="js/main.js?v=17"></script>
 </body>
 </html>

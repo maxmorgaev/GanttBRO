@@ -178,20 +178,21 @@ export function renderBars(timelineEl, ctx, callbacks = {}) {
 
 
 
+    // Создаём обе подписи (внутри и снаружи) и переключаем по ширине —
+    // тогда при перетаскивании подпись следует за баром и не «вылезает».
+    const insideLabel = el("span", "bar__label", item.title);
+    const outsideLabel = el("span", "bar__outside", item.title);
+
     if (!ctx.isDemo) bar.appendChild(handle("left"));
-    if (width >= LABEL_INSIDE_MIN) bar.appendChild(el("span", "bar__label", item.title));
+    bar.appendChild(insideLabel);
     if (!ctx.isDemo) bar.appendChild(handle("right"));
 
     row.appendChild(bar);
-
-    // Короткий бар — подпись снаружи справа
-    if (width < LABEL_INSIDE_MIN) {
-      const outside = el("span", "bar__outside", item.title);
-      outside.style.left = `${left + Math.max(width, 10) + 6}px`;
-      row.appendChild(outside);
-    }
+    row.appendChild(outsideLabel);
+    applyLabels(insideLabel, outsideLabel, left, width);
 
     bindBarEvents(bar, item, ctx, callbacks);
+    if (!ctx.isDemo) bindRowLabelDrag(row, bar, item, ctx, callbacks);
     layer.appendChild(row);
   });
 }
@@ -204,34 +205,70 @@ function bindBarEvents(bar, item, ctx, callbacks) {
   bar.addEventListener("pointerdown", (event) => {
     if (event.button !== 0) return; // только основная кнопка; правый клик → contextmenu (U10)
     const edge = event.target.dataset.edge;
-    event.preventDefault();
-    const rowIds = ctx.initiatives.filter((it) => it.start && it.end).map((it) => it.id);
-    const originalIndex = rowIds.indexOf(item.id);
-    active = {
-      id: item.id,
-      type: edge ? `resize-${edge}` : "move",
-      startX: event.clientX,
-      startY: event.clientY,
-      originalStart: item.start,
-      originalEnd: item.end,
+    beginDrag(event, {
+      handleEl: bar,
       barEl: bar,
       item,
       ctx,
       callbacks,
-      changed: false,
-      rowIds,
-      originalIndex,
-      targetIndex: originalIndex,
-      rowH: cssNumber("--row-h", 30),
-      headerH: cssNumber("--tl-header-h", 64),
-    };
-    bar.setPointerCapture?.(event.pointerId);
+      type: edge ? `resize-${edge}` : "move",
+      lockHorizontal: false,
+    });
   });
   bar.addEventListener("keydown", (event) => {
     if (event.key !== "Enter" && event.key !== " ") return;
     event.preventDefault();
     callbacks.onSelect?.(item.id);
   });
+}
+
+/**
+ * Drag за левую колонку «Инициатива» (подпись строки): только вертикальный
+ * reorder — даты не трогаем (lockHorizontal). Перетаскивание самих полос
+ * по-прежнему меняет и даты, и порядок.
+ */
+function bindRowLabelDrag(row, bar, item, ctx, callbacks) {
+  const label = row.querySelector(".tl-row__label");
+  if (!label) return;
+  label.addEventListener("pointerdown", (event) => {
+    if (event.button !== 0) return;
+    beginDrag(event, {
+      handleEl: label,
+      barEl: bar,
+      item,
+      ctx,
+      callbacks,
+      type: "move",
+      lockHorizontal: true,
+    });
+  });
+}
+
+// Общая инициализация перетаскивания (бар или подпись строки).
+function beginDrag(event, { handleEl, barEl, item, ctx, callbacks, type, lockHorizontal }) {
+  event.preventDefault();
+  const rowIds = ctx.initiatives.filter((it) => it.start && it.end).map((it) => it.id);
+  const originalIndex = rowIds.indexOf(item.id);
+  active = {
+    id: item.id,
+    type,
+    lockHorizontal,
+    startX: event.clientX,
+    startY: event.clientY,
+    originalStart: item.start,
+    originalEnd: item.end,
+    barEl,
+    item,
+    ctx,
+    callbacks,
+    changed: false,
+    rowIds,
+    originalIndex,
+    targetIndex: originalIndex,
+    rowH: cssNumber("--row-h", 30),
+    headerH: cssNumber("--tl-header-h", 64),
+  };
+  handleEl.setPointerCapture?.(event.pointerId);
 }
 
 function bindGlobalOnce() {
@@ -244,21 +281,24 @@ function bindGlobalOnce() {
 function onPointerMove(event) {
   if (!active) return;
   const { item, ctx } = active;
-  const delta = pxToDays(event.clientX - active.startX, ctx.dayWidth);
-  let next;
-  if (active.type === "resize-left") {
-    next = { start: resizeStart(active.originalStart, active.originalEnd, delta), end: active.originalEnd };
-  } else if (active.type === "resize-right") {
-    next = { start: active.originalStart, end: resizeEnd(active.originalStart, active.originalEnd, delta) };
-  } else {
-    next = moveDates(active.originalStart, active.originalEnd, delta);
-  }
-  if (item.start !== next.start || item.end !== next.end) {
-    item.start = next.start;
-    item.end = next.end;
-    active.changed = true;
-    repositionBar(active.barEl, item, ctx);
-    active.callbacks.onChange?.(item.id, { start: item.start, end: item.end });
+  // Горизонталь (изменение дат) — кроме drag за подпись строки (reorder-only).
+  if (!active.lockHorizontal) {
+    const delta = pxToDays(event.clientX - active.startX, ctx.dayWidth);
+    let next;
+    if (active.type === "resize-left") {
+      next = { start: resizeStart(active.originalStart, active.originalEnd, delta), end: active.originalEnd };
+    } else if (active.type === "resize-right") {
+      next = { start: active.originalStart, end: resizeEnd(active.originalStart, active.originalEnd, delta) };
+    } else {
+      next = moveDates(active.originalStart, active.originalEnd, delta);
+    }
+    if (item.start !== next.start || item.end !== next.end) {
+      item.start = next.start;
+      item.end = next.end;
+      active.changed = true;
+      repositionBar(active.barEl, item, ctx);
+      active.callbacks.onChange?.(item.id, { start: item.start, end: item.end });
+    }
   }
 
   // Вертикальный reorder при move: целевая строка + линия-индикатор.
@@ -302,6 +342,21 @@ function repositionBar(bar, item, ctx) {
   bar.style.left = `${left}px`;
   bar.style.width = `${Math.max(width, 10)}px`;
   bar.title = `${item.title}\n${formatRu(item.start)} → ${formatRu(item.end)}`;
+  // Держим подписи синхронно с баром (иначе подпись «вылезает» при drag).
+  const row = bar.parentElement;
+  const inside = bar.querySelector(".bar__label");
+  const outside = row?.querySelector(".bar__outside");
+  if (inside && outside) applyLabels(inside, outside, left, width);
+}
+
+// Переключить видимость подписи (внутри/снаружи) по ширине + позиционировать
+// внешнюю подпись справа от бара.
+function applyLabels(inside, outside, left, width) {
+  const drawWidth = Math.max(width, 10);
+  const showInside = width >= LABEL_INSIDE_MIN;
+  inside.classList.toggle("hidden", !showInside);
+  outside.classList.toggle("hidden", showInside);
+  outside.style.left = `${left + drawWidth + 6}px`;
 }
 
 // ---------- Вспомогательное ----------

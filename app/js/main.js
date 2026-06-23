@@ -10,7 +10,13 @@
    ============================================================ */
 
 import { apiRequest } from "./api.js";
-import { renderTimeline, dateToX } from "./timeline.js";
+import {
+  renderTimeline,
+  dateToX,
+  xToDate,
+  ZOOM_LEVELS,
+  DEFAULT_ZOOM_INDEX,
+} from "./timeline.js";
 import { renderBars, reorderScheduled } from "./bars.js";
 import { renderBacklog, enableTimelineDrop, setPriorityAndOrder } from "./backlog.js";
 import {
@@ -18,6 +24,7 @@ import {
   wireAddDialog,
   pushHistory,
   historyStamp,
+  quarterCaption,
 } from "./inspector.js";
 import {
   attachContextMenu,
@@ -85,7 +92,11 @@ const els = {
   newComment: document.querySelector("#newComment"),
   initiativeFormError: document.querySelector("#initiativeFormError"),
   modeSwitch: document.querySelector("#modeSwitch"),
-  // Данные плана (импорт/экспорт/сброс)
+  // Масштаб диаграммы (zoom)
+  zoomOutBtn: document.querySelector("#zoomOutBtn"),
+  zoomInBtn: document.querySelector("#zoomInBtn"),
+  zoomValue: document.querySelector("#zoomValue"),
+  // Данные плана (импорт/экспорт/сброс) — бургер-меню
   dataBtn: document.querySelector("#dataBtn"),
   importFile: document.querySelector("#importFile"),
   // Диалог команд
@@ -114,6 +125,7 @@ const state = {
   isDemo: isDemoRoute,
   username: "",
   sidebarCollapsed: isDemoRoute,
+  zoomIndex: DEFAULT_ZOOM_INDEX, // уровень масштаба таймлайна
   comments: [], // серверный тред (U15) — отдельно от плана
   unreadCount: 0,
 };
@@ -197,6 +209,37 @@ function bindEvents() {
   // Данные плана (U14) — импорт/экспорт/сброс; в демо кнопка скрыта.
   els.dataBtn.addEventListener("click", openDataMenu);
   els.importFile.addEventListener("change", handleImportFile);
+  // Масштаб диаграммы (zoom in / out)
+  els.zoomOutBtn.addEventListener("click", () => changeZoom(-1));
+  els.zoomInBtn.addEventListener("click", () => changeZoom(+1));
+}
+
+// ============================================================
+// Масштаб диаграммы (zoom). Меняем dayWidth (ZOOM_LEVELS), сохраняя дату
+// под центром вьюпорта, и перерисовываем вид.
+// ============================================================
+
+function changeZoom(direction) {
+  const next = Math.max(0, Math.min(ZOOM_LEVELS.length - 1, state.zoomIndex + direction));
+  if (next === state.zoomIndex || !view) return;
+
+  // Дата под центром вьюпорта — чтобы зум не «убегал».
+  const centerX = els.ganttScroll.scrollLeft + els.ganttScroll.clientWidth / 2;
+  const centerDate = xToDate(centerX, view.dayWidth, view.labelWidth);
+
+  state.zoomIndex = next;
+  renderWorkspace();
+
+  const newCenterX = dateToX(centerDate, view.dayWidth, view.labelWidth);
+  els.ganttScroll.scrollLeft = Math.max(0, newCenterX - els.ganttScroll.clientWidth / 2);
+  renderZoomState();
+}
+
+function renderZoomState() {
+  const percent = Math.round((ZOOM_LEVELS[state.zoomIndex] / ZOOM_LEVELS[DEFAULT_ZOOM_INDEX]) * 100);
+  els.zoomValue.textContent = `${percent}%`;
+  els.zoomOutBtn.disabled = state.zoomIndex === 0;
+  els.zoomInBtn.disabled = state.zoomIndex === ZOOM_LEVELS.length - 1;
 }
 
 // ============================================================
@@ -353,6 +396,7 @@ async function openWorkspace(username) {
   wireDrops();
   wireContextMenus();
   drawModeSwitch();
+  renderZoomState();
   renderWorkspace({ scrollToToday: true });
 
   if (state.isDemo) setSaveState("Демо · только просмотр");
@@ -382,10 +426,11 @@ function showLogin(message = "") {
 
 function renderWorkspace({ scrollToToday = false } = {}) {
   // U4/U5: сетка + праздники. U6/U12: бары/дорожки. U8: бэклог. U9: инспектор.
-  view = renderTimeline(els.timeline);
+  view = renderTimeline(els.timeline, { dayWidth: ZOOM_LEVELS[state.zoomIndex] });
   drawTimelineBody();
   drawBacklog();
   drawInspector();
+  renderInspectorState();
   if (scrollToToday) {
     els.ganttScroll.scrollLeft =
       view.todayX != null ? Math.max(0, view.todayX - view.labelWidth - 40) : 0;
@@ -394,9 +439,35 @@ function renderWorkspace({ scrollToToday = false } = {}) {
 
 function selectInitiative(id) {
   model.selectedId = id;
+  renderInspectorState();
   drawTimelineBody();
   drawBacklog();
   drawInspector();
+}
+
+// Крестик инспектора: снять выделение и скрыть панель (поведение legacy).
+function closeInspector() {
+  model.selectedId = null;
+  renderInspectorState();
+  drawTimelineBody();
+  drawBacklog();
+  drawInspector();
+}
+
+// Инспектор виден только когда выбрана инициатива (открывается по клику).
+function renderInspectorState() {
+  els.workspace.classList.toggle("inspector-collapsed", !model.selectedId);
+}
+
+// Живое обновление дат/квартала в инспекторе при перетаскивании бара.
+function updateInspectorDates(id, dates) {
+  if (id !== model.selectedId) return;
+  const startEl = els.inspector.querySelector(".js-insp-start");
+  const endEl = els.inspector.querySelector(".js-insp-end");
+  const quarterEl = els.inspector.querySelector(".js-insp-quarter");
+  if (startEl) startEl.value = dates.start || "";
+  if (endEl) endEl.value = dates.end || "";
+  if (quarterEl) quarterEl.textContent = quarterCaption(dates.start);
 }
 
 // Тело таймлайна по режиму: «Загрузка» — плоские бары, «Команды» — дорожки.
@@ -422,6 +493,7 @@ function drawLanes() {
       onChange: () => setSaveState("Изменено…"),
       onCommit: () => {
         drawTimelineBody();
+        drawInspector(); // синхронизировать даты/квартал после перетаскивания
         scheduleSave();
       },
       onReassign: (id, teamId) => {
@@ -460,11 +532,18 @@ function drawBars() {
     },
     {
       onSelect: selectInitiative,
-      onChange: () => setSaveState("Изменено…"),
-      onCommit: () => scheduleSave(),
+      onChange: (id, dates) => {
+        setSaveState("Изменено…");
+        updateInspectorDates(id, dates); // живые даты в инспекторе при drag
+      },
+      onCommit: () => {
+        drawInspector(); // синхронизировать даты/квартал после перетаскивания
+        scheduleSave();
+      },
       onReorder: (id, toIndex) => {
         model.initiatives = reorderScheduled(model.initiatives, id, toIndex);
         drawBars();
+        drawInspector();
         scheduleSave();
       },
     }
@@ -512,6 +591,7 @@ function drawInspector() {
       onRemoveConflict: removeConflictMember,
       onLeaveConflict: () => removeConflictMember(model.selectedId),
       onSubmitComment: submitComment,
+      onClose: closeInspector,
     }
   );
 }
@@ -556,6 +636,7 @@ function contextDelete(id) {
   if (!window.confirm(`Удалить инициативу «${item.title}»? Действие необратимо.`)) return;
   model.initiatives = removeInitiative(model.initiatives, id);
   if (model.selectedId === id) model.selectedId = null;
+  renderInspectorState();
   drawInspector();
   drawTimelineBody();
   drawBacklog();

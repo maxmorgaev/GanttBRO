@@ -151,7 +151,7 @@ export function renderInspector(host, ctx, cb = {}) {
     return;
   }
 
-  host.appendChild(headBlock(selected));
+  host.appendChild(headBlock(selected, cb));
   host.appendChild(bodyBlock(selected, ctx, cb));
 }
 
@@ -170,12 +170,20 @@ function emptyState(isDemo) {
   return wrap;
 }
 
-function headBlock(item) {
+function headBlock(item, cb = {}) {
   const head = el("div", "inspector__head");
   const copy = el("div");
   copy.appendChild(el("p", "eyebrow", "Инициатива"));
   copy.appendChild(el("h2", "inspector__title", item.title));
   head.appendChild(copy);
+
+  // Крестик скрытия инспектора (R7 — возврат поведения legacy)
+  const close = el("button", "icon-btn inspector__close", "×");
+  close.type = "button";
+  close.title = "Скрыть инспектор";
+  close.setAttribute("aria-label", "Скрыть инспектор");
+  close.addEventListener("click", () => cb.onClose?.());
+  head.appendChild(close);
   return head;
 }
 
@@ -216,12 +224,15 @@ function bodyBlock(item, ctx, cb) {
   status.appendChild(statusSelect);
   body.appendChild(status);
 
-  // Даты (две колонки)
+  // Даты (две колонки). Классы js-insp-* — для живого обновления при
+  // перетаскивании бара (см. main.js → updateInspectorDates).
   const dates = el("div", "inspector__row");
   const startField = field("Начало");
   const startInput = input("date", item.start || "", isDemo);
+  startInput.classList.add("js-insp-start");
   const endField = field("Окончание");
   const endInput = input("date", item.end || "", isDemo);
+  endInput.classList.add("js-insp-end");
   const onDateChange = () => {
     const start = startInput.value || null;
     const end = endInput.value || null;
@@ -238,7 +249,7 @@ function bodyBlock(item, ctx, cb) {
   const quarter = el("div");
   quarter.appendChild(el("div", "inspector__section-label", "Квартал"));
   const quarterValue = el("span", "inspector__quarter");
-  quarterValue.appendChild(el("span", null, quarterCaption(item.start)));
+  quarterValue.appendChild(el("span", "js-insp-quarter", quarterCaption(item.start)));
   quarter.appendChild(quarterValue);
   body.appendChild(quarter);
 
@@ -367,11 +378,19 @@ function conflictsBlock(item, ctx, cb) {
   return block;
 }
 
+// История изменений свёрнута по умолчанию (<details>): нужна редко, в
+// казусных моментах. Раскрывается стрелкой в заголовке секции (R7).
 function historyBlock(item) {
-  const block = el("div");
-  block.appendChild(el("div", "inspector__section-label", "История"));
-  const list = el("div", "history-list");
+  const block = el("details", "inspector__history");
+  const summary = document.createElement("summary");
+  const label = el("span", "inspector__section-label", "История");
   const records = (item.history || []).slice(0, 6);
+  if (records.length) label.textContent = `История · ${records.length}`;
+  summary.appendChild(label);
+  summary.appendChild(el("span", "inspector__history-chevron"));
+  block.appendChild(summary);
+
+  const list = el("div", "history-list");
   if (!records.length) {
     list.appendChild(el("div", "dep-empty", "Изменений пока нет."));
   } else {

@@ -162,17 +162,17 @@ function renderLaneBar(layer, item, lane, top, ctx, callbacks, laneRects) {
   if (item.id === ctx.selectedId) bar.classList.add("is-selected");
   if (ctx.conflictIds?.has(item.id)) bar.classList.add("is-conflict"); // U13
 
-  if (!ctx.isDemo) bar.appendChild(handle("left"));
-  if (width >= LABEL_INSIDE_MIN) bar.appendChild(el("span", "bar__label", item.title));
-  if (!ctx.isDemo) bar.appendChild(handle("right"));
-  layer.appendChild(bar);
+  const insideLabel = el("span", "bar__label", item.title);
+  const outsideLabel = el("span", "bar__outside", item.title);
+  outsideLabel.style.top = `${top}px`;
 
-  if (width < LABEL_INSIDE_MIN) {
-    const outside = el("span", "bar__outside", item.title);
-    outside.style.left = `${left + drawWidth + 6}px`;
-    outside.style.top = `${top}px`;
-    layer.appendChild(outside);
-  }
+  if (!ctx.isDemo) bar.appendChild(handle("left"));
+  bar.appendChild(insideLabel);
+  if (!ctx.isDemo) bar.appendChild(handle("right"));
+  bar._outside = outsideLabel; // ссылка для repositionBar
+  layer.appendChild(bar);
+  layer.appendChild(outsideLabel);
+  applyLaneLabels(insideLabel, outsideLabel, left, width);
 
   bindLaneBar(bar, item, ctx, callbacks, laneRects);
 }
@@ -282,6 +282,19 @@ function repositionBar(bar, item, ctx) {
   bar.style.left = `${left}px`;
   bar.style.width = `${Math.max(width, 10)}px`;
   bar.title = `${item.title}\n${formatRu(item.start)} → ${formatRu(item.end)}`;
+  const inside = bar.querySelector(".bar__label");
+  const outside = bar._outside;
+  if (inside && outside) applyLaneLabels(inside, outside, left, width);
+}
+
+// Переключить видимость подписи (внутри/снаружи) по ширине + позиционировать
+// внешнюю подпись справа от бара (синхронно при drag/resize).
+function applyLaneLabels(inside, outside, left, width) {
+  const drawWidth = Math.max(width, 10);
+  const showInside = width >= LABEL_INSIDE_MIN;
+  inside.classList.toggle("hidden", !showInside);
+  outside.classList.toggle("hidden", showInside);
+  outside.style.left = `${left + drawWidth + 6}px`;
 }
 
 // ---------- Вспомогательное ----------
